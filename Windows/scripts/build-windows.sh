@@ -20,6 +20,8 @@ rm -f tools/bin/licenses.zip
 # 2. cross-compile + NSIS (makensis 3.x from Homebrew crashes with bad_alloc without a UTF-8 locale)
 echo "== cargo tauri build (x86_64-pc-windows-msvc, nsis)"
 cd src-tauri
+# The remap keeps the folder names of this Mac out of the app.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/src"
 LC_ALL=en_US.UTF-8 cargo tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
 
 # 3. copy the installer

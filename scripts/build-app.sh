@@ -16,6 +16,8 @@ echo "▸ Assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Helpers"
 cp "$BIN/MasterDL" "$APP/Contents/MacOS/$NAME"
+# SwiftUI keeps source paths for its messages. Blank out this Mac's home folder (same length, so nothing moves).
+H="$HOME" perl -0pi -e 's/\Q$ENV{H}\E(?=\/)/"\/" . "x" x (length($ENV{H}) - 1)/ge' "$APP/Contents/MacOS/$NAME"
 if [ -f "$BIN/masterdl-cli" ]; then cp "$BIN/masterdl-cli" "$APP/Contents/Helpers/masterdl"; fi
 if [ -d "$ROOT/Extension/chrome" ]; then cp -R "$ROOT/Extension/chrome" "$APP/Contents/Resources/Extension"; fi
 if [ -d "$ROOT/Integrations" ]; then cp -R "$ROOT/Integrations" "$APP/Contents/Resources/Integrations"; fi
