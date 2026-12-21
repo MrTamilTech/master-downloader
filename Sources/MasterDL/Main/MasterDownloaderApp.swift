@@ -7,6 +7,11 @@ import UserNotifications
 struct MasterDownloaderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
+    init() {
+        // scripts/install-mac.sh asks this before it replaces the old app: an answer means every bundled library loads on this Mac.
+        if CommandLine.arguments.contains("--version") { print(APIServer.version); exit(0) }
+    }
+
     var body: some Scene {
         Settings {
             SettingsView()

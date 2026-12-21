@@ -48,15 +48,30 @@ The video in the pictures is [Sintel](https://durian.blender.org), © copyright 
 
 You need a Mac with Apple silicon (M1 or newer). The app's own code runs on macOS 15 or newer, but a ready-made build also contains libraries made for the macOS version it was built on. The release notes say which version that is.
 
-1. Download the `.zip` from this repository's **Releases** page and open it. If there is no release yet, [build it yourself](#build-it-yourself).
-2. Drag **Master Downloader** into your Applications folder.
-3. Open it. macOS says it could not check the app for malicious software, because the app is not notarized by Apple. Click **Done**.
-4. Open **System Settings > Privacy & Security** and scroll down to **Security**. Next to the message about Master Downloader, click **Open Anyway**. If the button is not there, do step 3 again.
-5. Click **Open Anyway** again and enter your password. You only do this once for each version you install.
+**New install or update, the short way.** Open Terminal, paste this line and press Return:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MrTamilTech/master-downloader/main/scripts/install-mac.sh | bash
+```
+
+It downloads the newest release, checks it, and puts it in Applications. An older Master Downloader is replaced. Your settings, list and unfinished downloads stay. You can [read the script](scripts/install-mac.sh) first.
+
+**By hand:**
+
+1. Quit Master Downloader if you have it: menu bar icon, then **Quit**.
+2. Download the `-mac.zip` from this repository's **Releases** page and open it.
+3. Drag **Master Downloader** into your Applications folder. If macOS asks, choose **Replace**, not Keep Both.
+4. Open it. macOS says it could not check the app for malicious software, because the app is not notarized by Apple. Click **Done**.
+5. Open **System Settings > Privacy & Security** and scroll down to **Security**. Next to the message about Master Downloader, click **Open Anyway**. If the button is not there, do step 4 again.
+6. Click **Open Anyway** again and enter your password. You only do this once for each version you install.
 
 Only do this for a copy you downloaded from this repository. If you would rather not, [build it yourself](#build-it-yourself): an app you built on your own Mac opens normally.
 
 The first time it runs, the app downloads yt-dlp. Everything else it needs is inside.
+
+## Install on Windows (beta)
+
+Download the `-windows-setup.exe` from the **Releases** page and run it. Windows may say it protected your PC, because the app is not signed: click **More info**, then **Run anyway**. If Master Downloader is already installed, this updates it and keeps your settings and list.
 
 ## First steps
 

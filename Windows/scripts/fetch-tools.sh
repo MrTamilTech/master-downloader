@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Downloads the Windows programs that are bundled with the app into Windows/tools/bin/:
-#   yt-dlp.exe              github.com/yt-dlp/yt-dlp
-#   ffmpeg.exe, ffprobe.exe github.com/BtbN/FFmpeg-Builds (the GPL build: it has libx264 for frame-accurate clips)
-#   deno.exe                github.com/denoland/deno
-# The exact versions and checksums are pinned in tool-versions.sh. Nothing unchecked is unpacked or kept, and the
-# programs are never run here. Files of the pinned versions are kept unless --force.
+# Downloads deno.exe (github.com/denoland/deno), the one program bundled with the Windows app, into Windows/tools/bin/.
+# The app itself gets yt-dlp and ffmpeg from their projects on first start: they are GPL builds, and that ffmpeg also
+# contains libdvdcss. The exact version and checksum are in tool-versions.sh. Nothing unchecked is unpacked or kept,
+# and the program is never run here. A file of the pinned version is kept unless --force.
 # Usage: scripts/fetch-tools.sh [--force]
 set -euo pipefail
 
@@ -55,20 +53,8 @@ extract() { # zip name...
 }
 
 echo "Tools folder: $BIN"
-
-LINE="yt-dlp $YTDLP_VERSION"
-have "$LINE" yt-dlp.exe || {
-  fetch "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION/yt-dlp.exe" "$YTDLP_SHA256" "$WORK/yt-dlp.exe"
-  mv -f "$WORK/yt-dlp.exe" "$BIN/yt-dlp.exe"
-  stamp yt-dlp "$LINE"
-}
-
-LINE="ffmpeg ${FFMPEG_ZIP%.zip} ($FFMPEG_BUILD_TAG)"
-have "$LINE" ffmpeg.exe ffprobe.exe || {
-  fetch "https://github.com/BtbN/FFmpeg-Builds/releases/download/$FFMPEG_BUILD_TAG/$FFMPEG_ZIP" "$FFMPEG_SHA256" "$WORK/ffmpeg.zip"
-  extract "$WORK/ffmpeg.zip" ffmpeg.exe ffprobe.exe
-  stamp ffmpeg "$LINE"
-}
+rm -f "$BIN"/{yt-dlp,ffmpeg,ffprobe}.exe   # bundled before 3.0.0
+[[ ! -f "$STAMP" ]] || { grep '^deno ' "$STAMP" > "$WORK/stamp" || true; mv -f "$WORK/stamp" "$STAMP"; }
 
 LINE="deno $DENO_VERSION"
 have "$LINE" deno.exe || {
@@ -79,7 +65,7 @@ have "$LINE" deno.exe || {
 
 echo
 echo "Sizes:"
-for f in yt-dlp.exe ffmpeg.exe ffprobe.exe deno.exe; do
+for f in deno.exe; do
   bytes=$(wc -c < "$BIN/$f" | tr -d ' ')
   awk -v f="$f" -v b="$bytes" 'BEGIN { printf "  %-12s %6.1f MB\n", f, b / 1048576 }'
 done

@@ -491,6 +491,8 @@ pub async fn run(ctx: TaskCtx) -> TaskResult {
             tools::ytdlp().ok_or_else(missing)?
         }
     };
+    let say = ctx.report.clone();
+    tools::ensure_ffmpeg(move |p| say(Progress { phase: Some(format!("Getting ffmpeg, {p}%")), ..Default::default() })).await?;
     let job = &ctx.job;
     let folder = if job.folder.is_empty() { ctx.settings.download_folder.clone() } else { job.folder.clone() };
     std::fs::create_dir_all(&folder).map_err(|e| format!("Couldn't create the folder {folder}: {e}"))?;

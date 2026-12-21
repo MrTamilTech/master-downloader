@@ -1,6 +1,6 @@
 //! Finds bundled tools: <install dir>\bin (Tauri resources), then data_dir()\bin, then PATH.
 //!
-//! ffmpeg / ffprobe / deno: the bundled copy always wins (a random ffmpeg on PATH broke clips in the Mac app
+//! ffmpeg / ffprobe / deno: the copy in the install folder always wins (deno, or ffmpeg from before 3.0) (a random ffmpeg on PATH broke clips in the Mac app
 //! with "ffmpeg exited with code 251"). yt-dlp: the data_dir copy wins because it updates itself (`-U`),
 //! then the bundled one.
 use crate::model::data_dir;
@@ -159,6 +159,74 @@ fn win_ctrl_c(pid: u32) {
             SetConsoleCtrlHandler(None, 0);
         }
     }
+}
+
+// ffmpeg is not in the installer: this is the build its project publishes, fetched once and checked.
+// A month-end build, because BtbN keeps those for two years and daily builds only for two weeks.
+// To update: change both lines (the SHA-256 is the "digest" GitHub shows for the file).
+const FFMPEG_URL: &str = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-9.1.zip";
+const FFMPEG_SHA256: &str = "9eed0a1d7afe36f2ecb44c03104a545c62ef87cc017f7d862ea18bffe0204a14";
+static FFMPEG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Windows: gets ffmpeg and ffprobe into data_dir()\bin when the app has no copy of its own yet. `report` gets 0..=100.
+/// Elsewhere (development on a Mac) a missing ffmpeg is left alone.
+pub async fn ensure_ffmpeg(report: impl Fn(u64)) -> Result<(), String> {
+    // An ffmpeg found on PATH does not count: some lack what clips need. It is only used when the download fails.
+    let own = || [resource_dir(), Some(data_dir())].into_iter().flatten().any(|d| is_exec(&d.join("bin").join(exe("ffmpeg"))));
+    if own() || !cfg!(windows) { return Ok(()); }
+    let _one_at_a_time = FFMPEG_LOCK.lock().await;
+    if own() { return Ok(()); }
+    match fetch_ffmpeg(&data_dir().join("bin"), report).await {
+        Err(e) if ffmpeg().is_none() => Err(format!("Couldn't download ffmpeg: {e}")),
+        _ => Ok(()),
+    }
+}
+
+/// The files get their real names only at the very end, so a half-finished download is never used.
+pub async fn fetch_ffmpeg(bin: &Path, report: impl Fn(u64)) -> Result<(), String> {
+    use tokio::io::AsyncWriteExt;
+    crate::engine::http::ensure_tls();
+    let work = bin.join("ffmpeg-download");
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let result = async {
+        let mut resp = reqwest::Client::builder()
+            .user_agent(format!("MasterDownloader/{}", crate::model::VERSION))
+            .connect_timeout(std::time::Duration::from_secs(30))
+            .read_timeout(std::time::Duration::from_secs(60))
+            .build().map_err(|e| e.to_string())?
+            .get(FFMPEG_URL).send().await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
+        let total = resp.content_length().unwrap_or(0);
+        let zip = work.join("ffmpeg.zip");
+        let mut file = tokio::fs::File::create(&zip).await.map_err(|e| e.to_string())?;
+        let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
+        let (mut done, mut shown) = (0u64, u64::MAX);
+        while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+            hash.update(&chunk);
+            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+            done += chunk.len() as u64;
+            let percent = if total > 0 { done * 100 / total } else { 0 };
+            if percent != shown { shown = percent; report(percent); }
+        }
+        file.flush().await.map_err(|e| e.to_string())?;
+        drop(file);
+        let got: String = hash.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect();
+        if got != FFMPEG_SHA256 { return Err("the file is not the expected one".to_string()); }
+
+        // Windows 10 and 11 come with bsdtar, which opens zip files. The full path avoids another tar on PATH.
+        let tar = std::env::var_os("SystemRoot").map(|r| PathBuf::from(r).join("System32").join("tar.exe")).unwrap_or_else(|| "tar".into());
+        let out = command(&tar).arg("-xf").arg(&zip).arg("-C").arg(&work)
+            .args(["--strip-components=2", "*/bin/ffmpeg.exe", "*/bin/ffprobe.exe"])
+            .output().await.map_err(|e| e.to_string())?;
+        if !out.status.success() { return Err(String::from_utf8_lossy(&out.stderr).trim().to_string()); }
+        // ffmpeg last: once it is there, everything is.
+        for name in ["ffprobe.exe", "ffmpeg.exe"] {
+            std::fs::rename(work.join(name), bin.join(name)).map_err(|e| format!("{name}: {e}"))?;
+        }
+        Ok(())
+    }.await;
+    let _ = std::fs::remove_dir_all(&work);
+    result
 }
 
 /// Downloads/updates yt-dlp into data_dir()\bin. Returns a short status line.

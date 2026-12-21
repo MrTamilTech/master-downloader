@@ -1,8 +1,8 @@
 # Making a release
 
-Every release must carry the licence texts and the **exact source code** of the GPL programs in it (ffmpeg, and on Windows also yt-dlp.exe). The scripts below do most of that. Do not publish an app without its `-sources.tar` file.
+Every release must carry the licence texts and the **exact source code** of the GPL programs in it (ffmpeg, in the Mac app). The scripts below do most of that. Do not publish an app without its `-sources.tar` file.
 
-You need the tools from [CONTRIBUTING.md](../CONTRIBUTING.md) and the [GitHub CLI](https://cli.github.com). For Windows also see [Windows/README.md](../Windows/README.md), and run `brew install subversion`.
+You need the tools from [CONTRIBUTING.md](../CONTRIBUTING.md) and the [GitHub CLI](https://cli.github.com). For Windows also see [Windows/README.md](../Windows/README.md).
 
 ## 1. Set the version
 
@@ -44,26 +44,17 @@ MASTERDL_HOME="$(mktemp -d)" sandbox-exec -p '(version 1)(allow default)(deny fi
 
 When a library has a new major version, compare its licence file with the one in `licenses/`.
 
-## 4. Build the Windows app and collect its sources
-
-> **Not ready to publish.** See [Open question](#open-question-windows-ffmpeg) first.
+## 4. Build the Windows app
 
 ```bash
 Windows/scripts/build-windows.sh
-scripts/collect-sources.sh windows
 ```
 
-The bundled programs have fixed versions and checksums in `Windows/scripts/tool-versions.sh`. To update them:
+- The installer contains deno, whose version and checksum are in `Windows/scripts/tool-versions.sh`.
+- **yt-dlp and ffmpeg are not in the installer.** The app gets them from their projects on first start. They are GPL builds, and that ffmpeg contains `libdvdcss`, which we do not want to give out ourselves. The ffmpeg address and checksum are in `Windows/src-tauri/src/media/tools.rs`. Take the **last build of a month** from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases): those stay online for two years, the daily ones for two weeks. Then run `cargo test --test ffmpeg_fetch -- --ignored`.
+- After a change to `Cargo.lock`, run `scripts/rust-licenses.py`.
 
-1. yt-dlp and deno: take the newest version. `gh api repos/yt-dlp/yt-dlp/releases/latest --jq '.assets[] | .name + " " + .digest'` prints the checksums. Use the same for `denoland/deno`.
-2. Python inside yt-dlp.exe: yt-dlp builds with the newest release of the version in its `build.yml`. Find the exact number in the file properties of the `python3xx.dll` that yt-dlp.exe unpacks, and take the checksum of the `.tgz` from python.org.
-3. ffmpeg: take the **last build of a month** from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases). Those stay online for two years, the daily ones for two weeks. The file name contains the ffmpeg commit. The tag points to the commit of the build recipes.
-4. Run `Windows/scripts/fetch-tools.sh`. It stops if a checksum is wrong.
-5. Write the new library list to `licenses/ffmpeg-windows/LIBRARIES.txt`, from `scripts/collect-sources.sh windows --list`.
-
-After a change to `Cargo.lock`, run `scripts/rust-licenses.py`.
-
-`collect-sources.sh windows` downloads over 100 projects, so it takes a long time and a lot of space. To try it, add `--only 'x264|lame'`.
+**An update must replace the old app, never sit next to it.** Do not change these: on the Mac the name and `CFBundleIdentifier` in `scripts/build-app.sh`; on Windows `productName`, `mainBinaryName`, `identifier` and `installMode` in `tauri.conf.json`.
 
 ## 5. Publish
 
@@ -75,21 +66,14 @@ After a change to `Cargo.lock`, run `scripts/rust-licenses.py`.
 
 ```bash
 cd build
-shasum -a 256 Master-Downloader-3.0.0-mac.zip sources/Master-Downloader-3.0.0-mac-sources.tar > SHA256SUMS.txt
+cp "../Windows/dist/Master Downloader_3.0.0_x64-setup.exe" Master-Downloader-3.0.0-windows-setup.exe
+shasum -a 256 Master-Downloader-3.0.0-{mac.zip,windows-setup.exe} > SHA256SUMS.txt
 gh release create v3.0.0 --draft --title "3.0.0" --notes-file notes.md \
-  Master-Downloader-3.0.0-mac.zip sources/Master-Downloader-3.0.0-mac-sources.tar SHA256SUMS.txt
+  Master-Downloader-3.0.0-mac.zip sources/Master-Downloader-3.0.0-mac-sources.tar Master-Downloader-3.0.0-windows-setup.exe SHA256SUMS.txt
 ```
 
 3. Download the draft's files on another Mac, follow the install steps in the README, and only then publish.
 
+`scripts/install-mac.sh` finds the newest release by the file name `*-mac.zip` and checks it against `SHA256SUMS.txt`, so keep those names.
+
 Keep the source files online for as long as the app they belong to can be downloaded.
-
-## Open question: Windows ffmpeg
-
-The BtbN GPL build contains `libdvdcss`, which reads copy-protected DVDs. Master Downloader does not use it, but giving it to others may not be legal in every country, and it does not fit what the README says about copy protection. Choose one before publishing a Windows installer:
-
-- another ffmpeg build without it that still has x264, or
-- BtbN's LGPL build, which has no x264, so exact clips would need another video encoder in the code, or
-- an installer without ffmpeg, which asks people to install it.
-
-yt-dlp.exe has a similar question. It is one GPL program made of many parts, and `collect-sources.sh` gets yt-dlp, its Python packages and Python, but not the C libraries inside those packages (such as curl-impersonate and OpenSSL). The simplest answer is to leave it out of the installer: the app downloads it from yt-dlp on first start, as the Mac app does.

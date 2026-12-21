@@ -183,7 +183,7 @@ const PAGES = [
   ["about", "About", () => [
     row(`Master Downloader ${info?.version || ""}`, "Files, videos from 1000+ sites, playlists and torrents", null, "version"),
     row("Data folder", info?.data_dir, softBtn("Open", () => act("open_data_dir")), "settings file"),
-    row("ffmpeg", info?.ffmpeg || "Not found. Videos can't be joined or cut without it. Install Master Downloader again.", null, "tools"),
+    row("ffmpeg", info?.ffmpeg || "Not here yet. It is downloaded the first time the app starts, or with your first video.", null, "tools"),
   ]],
 ];
 

@@ -597,6 +597,13 @@ fn spawn_event_forwarder(app: AppHandle) {
     });
 }
 
+/// ffmpeg is not in the installer. Get it early, so the first video does not have to wait for it.
+fn spawn_ffmpeg_check() {
+    tauri::async_runtime::spawn(async {
+        if let Err(e) = crate::media::tools::ensure_ffmpeg(|_| {}).await { eprintln!("{e}"); }
+    });
+}
+
 /// yt-dlp: fetch it when missing; with auto-update, refresh at most once a day.
 fn spawn_ytdlp_check(s: &Settings) {
     let missing = crate::media::tools::ytdlp().is_none();
@@ -748,6 +755,7 @@ pub fn run() {
             let h2 = handle.clone();
             clipboard::spawn_watcher(move |url| on_copied_link(&h2, url));
             spawn_ytdlp_check(&s);
+            spawn_ffmpeg_check();
             spawn_test_hook(handle);
             Ok(())
         })

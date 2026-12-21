@@ -7,9 +7,9 @@ cd "$(dirname "$0")/.."
 WIN="$PWD"
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
 
-# 1. bundled tools (yt-dlp, ffmpeg, deno) in tools/bin: pinned versions, fetched only when missing or outdated
+# 1. deno in tools/bin: pinned version, fetched only when missing or outdated
 echo "== tools"
-bash scripts/fetch-tools.sh || echo "!! fetch-tools.sh failed: building without some bundled tools (the app downloads yt-dlp on first start). Not for a release."
+bash scripts/fetch-tools.sh
 
 # The licences must travel with the programs. Everything in tools/bin is bundled (flat) into the app's bin folder.
 cp ../LICENSE tools/bin/LICENSE.txt

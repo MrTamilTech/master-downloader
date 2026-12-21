@@ -4,7 +4,8 @@ Downloads files, videos from 1000+ sites, clips, playlists and torrents. It can 
 
 ## Using it
 
-- **Install:** run `Master Downloader_<version>_x64-setup.exe`. It installs for your user only and needs no administrator.
+- **Install or update:** run the setup file from the Releases page. It installs for your user only and needs no administrator. If Master Downloader is already there, it is replaced, and your settings and list stay.
+- **First start:** the app downloads yt-dlp and ffmpeg (about 160 MB) from their projects. Videos need both.
 - **Add a download:** paste a link in the box at the bottom and press Enter. **Add** lets you choose quality, audio only, clips, playlist videos and the folder first. You can also drop links and `.torrent` files on the window.
 - **See more:** click a download to open it in place: the speed of each network, the files of a torrent, and everything you can do with it. Right-click shows the same actions.
 - **Find and filter:** type in the same box to search. **Show** filters by state or kind.

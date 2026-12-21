@@ -44,6 +44,7 @@ librqbit-core = { version = "9.1", default-features = false, features = ["sha1-c
 librqbit-sha1-wrapper = { version = "9.1", default-features = false, features = ["sha1-crypto-hash"] }
 libc = "0.2"
 bytes = "1"
+ring = "0.17"   # SHA-256 of the downloaded ffmpeg; rustls uses it already
 # ---- end media deps ----
 # ---- platform worker deps (add more only here) ----
 # (a [target] table: keep this block last, right before [profile.release])

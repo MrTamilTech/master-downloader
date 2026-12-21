@@ -4,7 +4,7 @@ Master Downloader's own code is under the [MIT licence](LICENSE). It includes, o
 
 ## MIT and GPL together
 
-The app starts ffmpeg and yt-dlp as separate programs, through their command lines, and has no GPL code in it or linked to it, so each program keeps its own licence: MIT for Master Downloader, GPL for them. Shipping them side by side is what the GPL calls an aggregate, and it means every release must include the GPL text and the exact source code of those programs, which is attached to each release as `Master-Downloader-<version>-mac-sources.tar` and `-windows-sources.tar`.
+The app starts ffmpeg and yt-dlp as separate programs, through their command lines, and has no GPL code in it or linked to it, so each program keeps its own licence: MIT for Master Downloader, GPL for them. Shipping them side by side is what the GPL calls an aggregate, and it means every release must include the GPL text and the exact source code of those programs, which is attached to each release as `Master-Downloader-<version>-mac-sources.tar`. The Windows app contains neither of them.
 
 ## In the Mac app
 
@@ -54,15 +54,14 @@ Deno also has several hundred Rust libraries compiled in. They are listed in the
 |---|---|---|
 | [Tauri](https://tauri.app) and 401 other Rust crates | Mostly MIT or Apache-2.0. Five are MPL-2.0: cssparser, cssparser-macros, dtoa-short, option-ext, selectors (unmodified, source on [crates.io](https://crates.io)) | [list](licenses/rust-crates/CRATES.txt), [texts](licenses/rust-crates/LICENSES.txt) |
 | [librqbit](https://github.com/ikatson/rqbit) 9.1.0, **changed** | Apache-2.0 | [what was changed](Windows/vendor/librqbit/NOTICE-MODIFICATIONS.md), [text](Windows/vendor/librqbit/LICENSE) |
-| ffmpeg.exe, ffprobe.exe, built by [BtbN](https://github.com/BtbN/FFmpeg-Builds) | GPL-3.0-or-later as built | [licenses/ffmpeg](licenses/ffmpeg), [library list](licenses/ffmpeg-windows/LIBRARIES.txt) |
-| [yt-dlp.exe](https://github.com/yt-dlp/yt-dlp) | The code is in the public domain (Unlicense). The .exe also contains GPL parts, so as a whole it is GPL-3.0-or-later | [licenses/yt-dlp](licenses/yt-dlp), [GPL text](licenses/ffmpeg/COPYING.GPLv3) |
 | deno.exe | MIT | [licenses/deno](licenses/deno) |
 
-The exact versions are in [Windows/scripts/tool-versions.sh](Windows/scripts/tool-versions.sh).
+The exact version of deno is in [Windows/scripts/tool-versions.sh](Windows/scripts/tool-versions.sh).
 
 ## Downloaded later, not included
 
-- **yt-dlp** for Mac: the app downloads it from yt-dlp's GitHub releases on first launch and keeps it up to date (you can turn updates off). Licences as above.
+- **yt-dlp**: the app downloads it from yt-dlp's GitHub releases on first launch and keeps it up to date (you can turn updates off). The code is in the public domain (Unlicense); the ready-made program also contains GPL parts, so as a whole it is GPL-3.0-or-later: [licenses/yt-dlp](licenses/yt-dlp).
+- **ffmpeg** for Windows: on first start the app downloads the GPL-3.0-or-later build by [BtbN](https://github.com/BtbN/FFmpeg-Builds) from that project's GitHub releases and checks it. (In the Mac app ffmpeg is included, see above.)
 - **Whisper model** (`ggml-base.bin`, MIT): only when you press its download button. The `whisper-cli` program comes from [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT), which you install yourself.
 
 ## Names
