@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 ROOT="$PWD"
 NAME="Master Downloader"
 APP="$ROOT/build/$NAME.app"
-VERSION="3.0.0"
+VERSION="3.1.0"
 
 echo "▸ Compiling (release)…"
 swift build -c release --arch arm64 --product MasterDL 2>&1 | grep -E "error|Compiling|Build complete" || true

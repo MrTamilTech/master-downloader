@@ -299,7 +299,7 @@ private struct RunningRow: View {
                 Text(PanelText.status(job)).foregroundStyle(job.status == .failed ? Ink.bad : Ink.text).fontWeight(.medium)
                 if job.status == .downloading, job.speed > 0, !PanelText.status(job).contains("/s") { Text(Format.speed(job.speed)).foregroundStyle(Ink.dim).fixedSize() }
                 Spacer(minLength: 0)
-                FolderChip(job: job).layoutPriority(-1)
+                FolderChip(job: job, brief: true).layoutPriority(-1)
             }
             .font(Type.small).monospacedDigit().lineLimit(1)
             if job.status == .failed, let e = job.error {
@@ -327,7 +327,7 @@ private struct FinishedRow: View {
         PanelCard(job: job, model: model, tap: open) {
             HStack(spacing: 8) {
                 Text(job.status == .canceled ? "Canceled" : job.size.map { $0 > 1000 ? Format.bytes($0) : "Done" } ?? "Done").foregroundStyle(Ink.dim).fixedSize()
-                FolderChip(job: job)
+                FolderChip(job: job, brief: true)
             }
             .font(Type.small).monospacedDigit().lineLimit(1)
         } acts: {

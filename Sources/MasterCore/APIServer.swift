@@ -4,7 +4,7 @@ import Network
 /// Local JSON API on 127.0.0.1 for the browser extension, the `masterdl` CLI and the MCP server (docs/API.md).
 public final class APIServer: @unchecked Sendable {
     public static let shared = APIServer()
-    public static let version = "3.0.0"
+    public static let version = "3.1.0"
 
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "masterdl.api", attributes: .concurrent)

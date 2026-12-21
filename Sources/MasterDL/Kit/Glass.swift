@@ -395,11 +395,11 @@ struct FileTile: View {
 
 enum Places {
     /// "Movies › Clips": the last two folders, without the home folder.
-    static func short(_ folder: String) -> String {
+    static func short(_ folder: String, last n: Int = 2) -> String {
         let home = NSHomeDirectory()
         let inside = folder == home || folder.hasPrefix(home + "/")
         let parts = (inside ? String(folder.dropFirst(home.count)) : folder).split(separator: "/").map(String.init)
-        return parts.isEmpty ? (inside ? "Home" : "/") : parts.suffix(2).joined(separator: " › ")
+        return parts.isEmpty ? (inside ? "Home" : "/") : parts.suffix(n).joined(separator: " › ")
     }
 
     static func folder(_ j: Job) -> String { j.outputPath.map { ($0 as NSString).deletingLastPathComponent } ?? j.folder }
@@ -408,12 +408,14 @@ enum Places {
 /// The folder a download is saved in. A click shows it in Finder.
 struct FolderChip: View {
     let job: Job
+    /// Only the folder itself, where there is little room.
+    var brief = false
     var body: some View {
         let f = Places.folder(job)
         Button { AppModel.shared.reveal(job) } label: {
             HStack(spacing: 5) {
                 Image(systemName: "folder").foregroundStyle(Tint.blue.words)
-                Text(Places.short(f)).lineLimit(1).truncationMode(.head).foregroundStyle(Ink.text)
+                Text(Places.short(f, last: brief ? 1 : 2)).lineLimit(1).truncationMode(.head).foregroundStyle(Ink.text)
             }
             .font(.system(size: 12, weight: .medium))
             .padding(.horizontal, 9).frame(height: 23)

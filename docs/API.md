@@ -8,7 +8,7 @@ The app runs a small HTTP server that only programs on the same computer can rea
 - The port in use and the token are in `~/Library/Application Support/Master Downloader/api.json`, which only you can read:
 
 ```json
-{"port": 47913, "token": "<64 characters>", "version": "3.0.0", "pid": 1234}
+{"port": 47913, "token": "<64 characters>", "version": "3.1.0", "pid": 1234}
 ```
 
 Send the token with each request:

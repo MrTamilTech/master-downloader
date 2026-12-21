@@ -118,7 +118,7 @@
       return settings;
     },
     update_ytdlp: async () => { await wait(1200); return "yt-dlp 2026.11.20 is up to date"; },
-    app_info: () => ({ name: "Master Downloader", version: "3.0.0", data_dir: "C:\\Users\\Sam\\AppData\\Roaming\\Master Downloader", api_port: 47913, extension_dir: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\extension", ytdlp: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\bin\\yt-dlp.exe", ffmpeg: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\bin\\ffmpeg.exe", os: "windows" }),
+    app_info: () => ({ name: "Master Downloader", version: "3.1.0", data_dir: "C:\\Users\\Sam\\AppData\\Roaming\\Master Downloader", api_port: 47913, extension_dir: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\extension", ytdlp: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\bin\\yt-dlp.exe", ffmpeg: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\bin\\ffmpeg.exe", os: "windows" }),
     select_files: ({ id, indexes }) => { const j = find(id); if (j) j.torrent = { ...j.torrent, files: j.torrent.files.map((f) => ({ ...f, selected: indexes.includes(f.index) })) }; },
     copied_links: () => [...copied],
     clear_copied_links: () => { copied.length = 0; },

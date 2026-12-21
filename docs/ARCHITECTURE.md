@@ -65,7 +65,7 @@ The compiler flags in `Package.swift` must match the ones libtorrent was built w
 | `Features` | Torrent search, feeds, statistics, rules, editors, phone |
 | `Kit` | Shared parts and colours |
 
-Progress is drawn as a highlighter stroke over the file name. Each extra network continues the stroke in another colour. Views that are not visible do not update, so the app costs next to nothing in the background.
+Each download is a card of its own, in the colour of its kind of file (`FileLook` in `Main/Theme.swift`). The glass, the glowing buttons and the progress bar are in `Kit/Glass.swift`: only windows and bars blur what is behind them, and Core Animation moves the shine of a running bar. Views that are not visible do not update, so the app costs next to nothing in the background.
 
 ## Who can control the app
 

@@ -123,6 +123,7 @@ This is everything the app connects to without being asked each time:
 |---|---|---|
 | github.com | To download yt-dlp on first launch, then once a day at most, at launch, to update it | Settings > Video and clips, for the updates |
 | The site of a link you copy | To show its title and size on the card in the corner | Settings > Copied links |
+| The site of a video you download | To show its small picture in the list | On the Mac, not done while a proxy is set |
 | Your feeds | At the interval you set | Remove the feed |
 | Trackers, peers and public DHT servers | While you have unfinished or seeding torrents | Settings > Torrents |
 | Your blocklist's address | Once a day, only if you entered one | Settings > Torrents |

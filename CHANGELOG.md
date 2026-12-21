@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 3.1.0
 
 - New look on Mac and Windows: frosted glass, a colour for each kind of file, and progress bars that glow
 - Every download is a card of its own, with its folder on it. Click the folder to show it
