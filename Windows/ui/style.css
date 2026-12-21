@@ -198,6 +198,7 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
 .howto > summary::after { content: "Show steps"; font-weight: 400; color: var(--dim); white-space: nowrap; }
 .howto[open] > summary::after { content: "Hide steps"; }
 .howto { border-bottom: 1px solid var(--line); }
+.howto + .r { margin-top: 10px; }
 .steps { margin: 0; padding: 0 0 16px; list-style: none; display: flex; flex-direction: column; gap: 12px; }
 .steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; }
 .steps .no { width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #0f45d0, #1a6fe0); color: #fff; font-weight: 650; text-align: center; line-height: 24px; font-size: 12px; box-shadow: 0 3px 10px rgb(30 120 255 / .45); }
@@ -208,6 +209,9 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
 .ask h2 { font: 700 17px/1.35 var(--display); margin-bottom: 6px; }
 .ask p { overflow-wrap: anywhere; }
 .askrow { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-.askrow .primary { --a: #c40f2e; --b: #dc2f33; --g: 255 45 75; }
+.ask .field { width: 100%; margin-top: 12px; }
+.ask .bad { margin-top: 8px; }
+.ask .words { margin-top: 10px; }
+.ask:not(.calm) .askrow .primary { --a: #c40f2e; --b: #dc2f33; --g: 255 45 75; }
 
 @media (prefers-reduced-motion: reduce) { .bar i::after { animation: none; display: none; } .switch::after { transition: none; } }

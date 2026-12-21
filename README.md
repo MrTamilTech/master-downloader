@@ -8,17 +8,20 @@ A free download manager that lives in the menu bar. It downloads files over seve
 
 It is for people who download a lot and want one quiet app for it: video editors collecting clips, people on slow or shared connections, and anyone who wants to script downloads or hand them to an AI assistant.
 
-It runs on Macs with Apple silicon. A Windows version is in this repository too. It is a beta that has not been tested on a real PC yet.
+It runs on Macs with Apple silicon. A Windows version is in this repository too. It is a beta.
 
 ## What it does
 
 **Files**
 - Splits a file over many connections, and over several networks at once (Wi-Fi, Ethernet, a phone's hotspot) to add up their speed
 - Pause and resume, also after a restart, when the server allows it
+- When a link runs out, give the download a fresh one. It checks that the file is the same and carries on
+- Decide which waiting download starts next
+- Shows the free space before you start, and warns when it is not enough
 - Mirrors through Metalink files, checksums, speed limits, a schedule, and a monthly data cap for each network
 
 **Video and audio**
-- Quality, format, subtitles, whole playlists or only the entries you pick
+- Quality, format, sound language, subtitles, whole playlists or only the entries you pick
 - Clip editor: save one or more parts of a video without keeping the rest
 - Split a video by its chapters, record live streams, save only the sound
 - Turn speech into subtitles on your own computer with Whisper (you install whisper.cpp, the app helps with the rest)
@@ -122,6 +125,7 @@ This is everything the app connects to without being asked each time:
 | Connects to | When | Turn it off |
 |---|---|---|
 | github.com | To download yt-dlp on first launch, then once a day at most, at launch, to update it | Settings > Video and clips, for the updates |
+| github.com | To see whether a newer version of the app is out: shortly after it starts, then once a day | Settings > General, on Windows Settings > About |
 | The site of a link you copy | To show its title and size on the card in the corner | Settings > Copied links |
 | The site of a video you download | To show its small picture in the list | On the Mac, not done while a proxy is set |
 | Your feeds | At the interval you set | Remove the feed |
@@ -146,8 +150,8 @@ You are responsible for what you download.
 
 - Apple silicon only. No Intel Macs.
 - The app is not notarized, so macOS asks you to confirm it once.
-- The app does not update itself. Watch this repository's releases.
-- The Windows app is a beta. It is built and tested on a Mac and has not been tried on a real PC yet. It has fewer features: see [Windows](Windows/README.md).
+- The app tells you when a new version is out, but does not install it. You do that yourself.
+- The Windows app is a beta. It is built on a Mac and tested on GitHub's Windows machines, and has had little use on people's own PCs. It has fewer features: see [Windows](Windows/README.md).
 - Sites change. When one stops working, an update of yt-dlp usually fixes it.
 - Several networks at once only help when one network is the bottleneck, not the server.
 

@@ -102,6 +102,8 @@ pub fn parse_probe(j: &Value, url: &str) -> LinkInfo {
     heights.sort_unstable_by(|a, b| b.cmp(a));
     heights.dedup();
     info.heights = heights;
+    info.audio_languages = languages(&formats);
+    (info.sizes, info.audio_size) = sizes(&formats, has_video);
     let any_video = formats.iter().any(|f| has_video(f) && !f.get("format_note").and_then(Value::as_str).unwrap_or("").to_lowercase().contains("storyboard"))
         || (formats.is_empty() && j.get("vcodec").and_then(Value::as_str).map(|v| v != "none").unwrap_or(true));
     info.kind = Some(if any_video { JobKind::Video } else { JobKind::Audio });
@@ -109,6 +111,45 @@ pub fn parse_probe(j: &Value, url: &str) -> LinkInfo {
     let ext = s("ext").unwrap_or_else(|| "mp4".into());
     info.filename = Some(sanitize(&format!("{}.{}", info.title.clone().unwrap_or_else(|| "video".into()), ext)));
     info
+}
+
+/// A language code as yt-dlp names it. It becomes part of a format filter and a file name, so nothing else passes.
+pub fn is_language(s: &str) -> bool {
+    (2..=20).contains(&s.len()) && s != "und" && !s.starts_with('-') && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+fn has_sound(f: &Value) -> bool { f.get("acodec").and_then(Value::as_str).is_some_and(|a| a != "none") }
+
+/// Every language the video has sound in, the original first, then by code.
+fn languages(formats: &[Value]) -> Vec<AudioLanguage> {
+    let mut best: std::collections::BTreeMap<&str, i64> = Default::default();
+    for f in formats.iter().filter(|f| has_sound(f)) {
+        let Some(l) = f.get("language").and_then(Value::as_str).filter(|l| is_language(l)) else { continue };
+        let note = f.get("format_note").and_then(Value::as_str).unwrap_or("").to_lowercase();
+        let marked = if note.contains("original") { 10 } else { f.get("language_preference").and_then(Value::as_i64).unwrap_or(0) };
+        let b = best.entry(l).or_insert(i64::MIN);
+        *b = (*b).max(marked);
+    }
+    let original = best.iter().filter(|(_, m)| **m > 0).max_by_key(|(_, m)| **m).map(|(l, _)| *l);
+    let mut out: Vec<AudioLanguage> = best.keys().map(|l| AudioLanguage { code: l.to_string(), original: Some(*l) == original }).collect();
+    out.sort_by_key(|l| !l.original);
+    out
+}
+
+/// What each height takes, and the sound alone. Only formats with a known size count.
+fn sizes(formats: &[Value], has_video: impl Fn(&Value) -> bool) -> (Vec<VideoSize>, Option<u64>) {
+    let size = |f: &Value| f.get("filesize").and_then(Value::as_u64).or_else(|| f.get("filesize_approx").and_then(Value::as_f64).map(|n| n as u64));
+    let sound = formats.iter().filter(|f| has_sound(f) && !has_video(f)).filter_map(size).max();
+    // height -> (biggest, biggest H.264)
+    let mut by: std::collections::BTreeMap<u32, (u64, u64)> = Default::default();
+    for f in formats.iter().filter(|f| has_video(f)) {
+        let (Some(n), Some(h)) = (size(f), f.get("height").and_then(Value::as_u64)) else { continue };
+        let n = n + if has_sound(f) { 0 } else { sound.unwrap_or(0) };
+        let e = by.entry(h as u32).or_default();
+        e.0 = e.0.max(n);
+        if f.get("vcodec").and_then(Value::as_str).is_some_and(|v| v.starts_with("avc")) { e.1 = e.1.max(n); }
+    }
+    (by.into_iter().rev().map(|(height, (any, avc))| VideoSize { height, any, mp4: if avc > 0 { avc } else { any } }).collect(), sound)
 }
 
 fn last_thumb(j: &Value) -> Option<String> {
@@ -172,12 +213,14 @@ pub fn arguments(i: &ArgsInput) -> Vec<String> {
     a.push("-P".into());
     a.push(format!("temp:{}", i.temp_dir));
 
+    let lang = i.req.audio_language.as_deref().filter(|l| is_language(l));
     let base = match i.req.filename.as_deref().map(str::trim).filter(|f| !f.is_empty()) {
         Some(f) => {
             let stem = Path::new(f).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| f.to_string());
             sanitize(&stem).replace('%', "%%")
         }
-        None => "%(title).150B".to_string(),
+        // The same video with another sound is another file, so the name says which one it is.
+        None => match lang { Some(l) => format!("%(title).150B ({l})"), None => "%(title).150B".to_string() },
     };
     let clips = valid_clips(i.req);
     let template = match clips.len() {
@@ -193,13 +236,15 @@ pub fn arguments(i: &ArgsInput) -> Vec<String> {
 
     let audio = audio_format(i.req, i.kind, i.settings);
     if let Some(fmt) = &audio {
-        push(&mut a, &["-f", "ba/b", "-x", "--audio-format", fmt, "--audio-quality", "0"]);
+        let f = lang.map(|l| format!("ba[language={l}]/b[language={l}]/ba/b")).unwrap_or_else(|| "ba/b".into());
+        push(&mut a, &["-f", &f, "-x", "--audio-format", fmt, "--audio-quality", "0"]);
     } else if let Some(fid) = i.req.format_id.as_deref().filter(|s| !s.is_empty()) {
         push(&mut a, &["-f", fid]);
     } else {
         let quality = i.req.quality.clone().unwrap_or_else(|| i.settings.quality.clone());
         let container = i.req.container.clone().unwrap_or_else(|| i.settings.container.clone());
-        push(&mut a, &["-f", "bv*+ba/b"]);
+        let f = lang.map(|l| format!("bv+ba[language={l}]/b[language={l}]/bv*+ba/b")).unwrap_or_else(|| "bv*+ba/b".into());
+        push(&mut a, &["-f", &f]);
         let mut sort = vec![match quality.trim_end_matches('p').parse::<u32>() { Ok(h) => format!("res:{h}"), Err(_) => "res".into() }, "fps".into()];
         if container == "mp4" { sort.push("vcodec:h264".into()); sort.push("acodec:m4a".into()); }
         a.push("-S".into());

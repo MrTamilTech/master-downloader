@@ -257,8 +257,8 @@ final class LocalAPI {
         }
     }
 
-    func control(_ id: String, _ action: String, timeout: TimeInterval = 30) async throws -> JSON {
-        let r = try await request("POST", "/jobs/\(Self.pathID(id))/\(action)", timeout: timeout)
+    func control(_ id: String, _ action: String, body: [String: JSON]? = nil, timeout: TimeInterval = 30) async throws -> JSON {
+        let r = try await request("POST", "/jobs/\(Self.pathID(id))/\(action)", body: body.map(JSON.object), timeout: timeout)
         return try expectJSON(r, action)["job"] ?? .null
     }
 

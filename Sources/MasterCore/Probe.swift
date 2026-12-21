@@ -96,7 +96,8 @@ public enum Probe {
             else { size = head.contentLength }
             let name = FileNames.fromContentDisposition(head["content-disposition"]) ?? FileNames.fromURL(target)
             return ProbeResult(finalURL: target, status: head.status, size: size, resumable: resumable, filename: name,
-                               mimeType: head["content-type"]?.lowercased(), etag: head["etag"], lastModified: head["last-modified"])
+                               mimeType: head["content-type"]?.lowercased(), etag: head["etag"],
+                               lastModified: SameFile.realDate(head["last-modified"], answered: head["date"]))
         }
         throw HTTPError.badResponse("too many redirects")
     }
@@ -127,6 +128,6 @@ public enum Probe {
         let name = FileNames.fromContentDisposition(h["content-disposition"]) ?? FileNames.fromURL(finalURL)
         return ProbeResult(finalURL: finalURL, status: http.statusCode, size: size, resumable: resumable,
                            filename: name, mimeType: h["content-type"]?.lowercased(), etag: h["etag"],
-                           lastModified: h["last-modified"])
+                           lastModified: SameFile.realDate(h["last-modified"], answered: h["date"]))
     }
 }

@@ -15,6 +15,7 @@ enum Help {
           add <url>...                Queue files, videos, playlists, magnets or .torrent links
             --audio [FORMAT]            Audio only; FORMAT = mp3 | m4a | opus | wav | flac
             --quality Q                 Max video height: best, 2160 (4k), 1440, 1080, 720, 480, 360
+            --audio-language L          Sound in language L (en, hi, es-419…) when the video has several
             --clip START-END            Only a part of a video: 1:20-2:05, 90-125.5, 1:02:03-1:04:00, 5:00-
             --clip A-B --clip C-D       Repeat for several clips from one video (one pass, one file each)
             --precise | --fast          Frame-accurate cut (re-encodes, slower) | instant keyframe cut
@@ -38,6 +39,8 @@ enum Help {
           pause <id>                  Pause a download
           resume <id>                 Resume a paused download
           retry <id>                  Retry a failed download
+          link <id> <url>             Fresh link for a stopped download; carries on if it is the same file
+          move <id> up|down|next      Change the order of downloads that wait
           rm <id>                     Remove from the list (files are kept)
             --delete-files              …and delete the downloaded files too
           wait <id>                   Block until a download finishes; prints its path
@@ -82,6 +85,8 @@ enum Help {
         Options
           --audio [FORMAT]     Extract audio only. FORMAT: mp3 | m4a | opus | wav | flac (default: app setting)
           --quality Q          Max video height: best | 2160 (4k) | 1440 | 1080 | 720 | 480 | 360  ("1080p" works too)
+          --audio-language L   Sound in this language (en, hi, es-419…) when the video has several; `masterdl probe` lists them.
+                               Default: the original
           --container C        Video container: mp4 | mkv | webm | any
           --clip START-END     Download only this part. Times: seconds (90, 90.5), m:ss (1:30), h:mm:ss (1:02:03),
                                or 1h2m3s. Open ends allowed: "5:00-" (to the end), "-0:30" (from the start)
@@ -145,6 +150,14 @@ enum Help {
         "pause": "masterdl pause <id>\n\nPause a download (resume it later with `masterdl resume <id>`).",
         "resume": "masterdl resume <id>\n\nResume a paused (or scheduled) download.",
         "retry": "masterdl retry <id>\n\nRetry a failed or canceled download.",
+        "link": """
+        masterdl link <id> <new-url>
+
+        Give a stopped file download a fresh link, for example when the old one ran out. Master Downloader compares the
+        size and a few pieces with what is already on disk. If it is the same file the download carries on from where it
+        stopped; if not, nothing changes.
+        """,
+        "move": "masterdl move <id> up|down|next\n\nChange the place of a download that waits in line. next = it starts as soon as there is room.",
         "rm": """
         masterdl rm <id>... [--delete-files]
 

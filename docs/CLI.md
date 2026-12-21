@@ -17,6 +17,8 @@ Put that line in `~/.zshrc` to keep it.
 | `list` | Downloads, newest first |
 | `status <id>` | Everything about one download |
 | `pause`, `resume`, `retry <id>` | What they say |
+| `link <id> <link>` | Gives a stopped download a fresh link. It carries on if the file is the same |
+| `move <id> up`, `down`, `next` | Changes the order of waiting downloads |
 | `wait <id>` | Waits until it is finished, then prints the file's path |
 | `stop <id>` | Ends a live recording and keeps the file |
 | `split <id>` | Cuts a finished video into one file for each chapter |
@@ -35,6 +37,9 @@ file=$(masterdl add https://example.com/big.iso --wait) && open -R "$file"
 
 # Sound only
 masterdl add https://example.com/talk --audio mp3
+
+# The Hindi sound of a video that has several
+masterdl add https://example.com/video --audio-language hi
 
 # Two parts of a video, each with a name
 masterdl add https://example.com/video --clip 0:10-0:20=intro --clip 1:00-1:30=demo
@@ -93,7 +98,7 @@ For Claude Desktop, Cursor and others, add this to their MCP settings. `masterdl
 | `download_clip` | Only one or more parts of a video |
 | `list_downloads`, `get_download` | What is running or finished |
 | `wait_for_download` | Wait until it is done |
-| `control_download` | Pause, resume, retry, stop a recording, or remove |
+| `control_download` | Pause, resume, retry, give a new link, change the order, stop a recording, or remove |
 | `select_torrent_files` | Which files of a torrent to download |
 | `transcribe` | Subtitles and text from speech |
 | `list_networks` | The networks in use |

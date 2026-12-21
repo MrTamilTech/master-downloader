@@ -216,6 +216,7 @@ fn encode_info(i: &LinkInfo) -> Value {
     let o = v.as_object_mut().unwrap();
     o.insert("size".into(), json!(i.filesize));
     o.insert("qualities".into(), json!(i.heights));
+    o.insert("audioLanguages".into(), json!(i.audio_languages));
     v
 }
 
@@ -299,6 +300,10 @@ pub fn parse_add(j: &Map<String, Value>) -> Result<AddRequest, String> {
     r.audio_format = s("audio_format");
     if r.kind == Some(JobKind::Audio) && r.audio_format.is_none() {
         r.audio_format = None; // manager fills the default format
+    }
+    r.audio_language = s("audio_language");
+    if r.audio_language.as_deref().is_some_and(|l| !crate::media::ytdlp::is_language(l)) {
+        return Err("audio_language must be a language code such as en, hi or es-419".into());
     }
     r.format_id = s("format_id");
     r.live_from_start = b("live_from_start");
@@ -440,7 +445,7 @@ async fn wait(State(st): St, Path(id): Path<String>, Query(q): Q) -> Response {
     }
 }
 
-async fn job_action(State(st): St, Path((id, action)): Path<(String, String)>) -> Response {
+async fn job_action(State(st): St, Path((id, action)): Path<(String, String)>, b: Bytes) -> Response {
     let id = match resolve(&st.m, &id) {
         Ok(i) => i,
         Err(r) => return r,
@@ -449,6 +454,23 @@ async fn job_action(State(st): St, Path((id, action)): Path<(String, String)>) -
         "pause" => st.m.pause(&id),
         "resume" => st.m.resume(&id),
         "retry" => st.m.retry(&id),
+        "link" => {
+            let j = body_json(&b);
+            let Some(url) = j.get("url").and_then(|u| u.as_str()).filter(|u| !u.is_empty()) else { return err(StatusCode::BAD_REQUEST, "url required") };
+            if let Err(e) = st.m.refresh_link(&id, url).await {
+                return err(StatusCode::BAD_REQUEST, &e);
+            }
+        }
+        "move" => {
+            let to = match body_json(&b).get("to").and_then(|t| t.as_str()).unwrap_or("").parse() {
+                Ok(t) => t,
+                Err(e) => { let e: String = e; return err(StatusCode::BAD_REQUEST, &e) }
+            };
+            if st.m.job(&id).map(|j| j.status) != Some(JobStatus::Queued) {
+                return err(StatusCode::BAD_REQUEST, "Only downloads that wait in line can be moved");
+            }
+            st.m.move_in_queue(&[id.clone()], to);
+        }
         _ => return err(StatusCode::NOT_FOUND, &format!("Unknown endpoint POST /jobs/{id}/{action}")),
     }
     match st.m.job(&id) {

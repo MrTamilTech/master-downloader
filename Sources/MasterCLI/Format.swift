@@ -1,7 +1,7 @@
 import Foundation
 
 enum CLIInfo {
-    static let version = "3.1.0"
+    static let version = "3.2.0"
     static let binaryName = "masterdl"
 }
 
@@ -96,7 +96,8 @@ enum Parse {
     static let audioFormats = ["mp3", "m4a", "opus", "wav", "flac"]
     static let kinds = ["auto", "file", "video", "audio", "torrent"]
     static let containers = ["mp4", "mkv", "webm", "any"]
-    static let actions = ["pause", "resume", "retry", "remove", "stop"]
+    static let actions = ["pause", "resume", "retry", "remove", "stop", "new_link", "start_next", "move_up", "move_down"]
+    static let moves = ["up", "down", "next"]
 }
 
 // MARK: - Human formatting

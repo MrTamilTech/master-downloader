@@ -40,6 +40,7 @@ impl TestServer {
 
 /// Routes:
 ///  /file/<size>[/name][?slow=<ms per 64 KB>]  bytes with Range support
+///  /other/<size>[/name]                 like /file, with one other byte near the start; its own ETag
 ///  /norange/<size>                      ignores Range (always 200)
 ///  /cd                                  Content-Disposition name
 ///  /page                                text/html
@@ -109,6 +110,8 @@ pub async fn start() -> TestServer {
                 }
                 let (ranges_ok, size) = if let Some(n) = path.strip_prefix("/file/") {
                     (true, n.split('/').next().unwrap_or("").parse::<u64>().unwrap_or(0))
+                } else if let Some(n) = path.strip_prefix("/other/") {
+                    (true, n.split('/').next().unwrap_or("").parse::<u64>().unwrap_or(0))
                 } else if let Some(n) = path.strip_prefix("/norange/") {
                     (false, n.parse::<u64>().unwrap_or(0))
                 } else {
@@ -128,7 +131,7 @@ pub async fn start() -> TestServer {
                 let len = end - start + 1;
                 let head = if partial {
                     format!(
-                        "HTTP/1.1 206 Partial Content\r\nContent-Type: application/zip\r\nContent-Length: {len}\r\nContent-Range: bytes {start}-{end}/{size}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n"
+                        "HTTP/1.1 206 Partial Content\r\nContent-Type: application/zip\r\nContent-Length: {len}\r\nContent-Range: bytes {start}-{end}/{size}\r\nAccept-Ranges: bytes\r\nETag: \"{path}\"\r\nConnection: close\r\n\r\n"
                     )
                 } else {
                     format!("HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: {len}\r\nConnection: close\r\n\r\n")
@@ -139,7 +142,7 @@ pub async fn start() -> TestServer {
                 let mut at = start;
                 while at <= end {
                     let n = (end - at + 1).min(65536);
-                    let chunk: Vec<u8> = (at..at + n).map(byte_at).collect();
+                    let chunk: Vec<u8> = (at..at + n).map(|i| byte_at(i) ^ u8::from(i == 100 && path.starts_with("/other/"))).collect();
                     if s.write_all(&chunk).await.is_err() {
                         return;
                     }

@@ -1,9 +1,9 @@
 //! File downloader: segmented multi-connection Range download with work stealing, resume (.mdlpart + JSON
 //! state), single-stream fallback, shared live speed limit, multi-network (one client per interface IPv4).
-use super::{classify, names, net};
+use super::{classify, fresh, names, net};
 use crate::model::*;
 use parking_lot::Mutex;
-use reqwest::header::{HeaderMap, HeaderValue, CONTENT_DISPOSITION, CONTENT_RANGE, CONTENT_TYPE, COOKIE, ETAG, RANGE, REFERER, USER_AGENT};
+use reqwest::header::{HeaderMap, HeaderValue, CONTENT_DISPOSITION, CONTENT_RANGE, CONTENT_TYPE, COOKIE, DATE, ETAG, LAST_MODIFIED, RANGE, REFERER, USER_AGENT};
 use reqwest::{Client, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
@@ -92,6 +92,7 @@ pub struct Head {
     pub filename: Option<String>,
     pub content_type: Option<String>,
     pub etag: Option<String>,
+    pub last_modified: Option<String>,
 }
 
 impl Head {
@@ -109,6 +110,7 @@ fn parse_head(r: &Response) -> Head {
         filename: names::from_content_disposition(hv(CONTENT_DISPOSITION).as_deref()),
         content_type: hv(CONTENT_TYPE),
         etag: hv(ETAG),
+        last_modified: fresh::real_date(hv(LAST_MODIFIED).as_deref(), hv(DATE).as_deref()),
         ..Default::default()
     };
     if status == StatusCode::PARTIAL_CONTENT {
@@ -212,17 +214,19 @@ pub struct State {
     pub total: u64,
     #[serde(default)]
     pub etag: Option<String>,
+    #[serde(default)]
+    pub last_modified: Option<String>,
     pub segments: Vec<Seg>,
 }
 
-fn part_path(final_path: &Path) -> PathBuf {
+pub(super) fn part_path(final_path: &Path) -> PathBuf {
     PathBuf::from(format!("{}{}", final_path.to_string_lossy(), names::PART_EXT))
 }
 fn state_path(final_path: &Path) -> PathBuf {
     PathBuf::from(format!("{}{}", final_path.to_string_lossy(), names::STATE_EXT))
 }
 
-fn load_state(final_path: &Path) -> Option<State> {
+pub(super) fn load_state(final_path: &Path) -> Option<State> {
     let s: State = serde_json::from_slice(&std::fs::read(state_path(final_path)).ok()?).ok()?;
     if !part_path(final_path).exists() {
         return None;
@@ -230,7 +234,7 @@ fn load_state(final_path: &Path) -> Option<State> {
     Some(s)
 }
 
-fn save_state(final_path: &Path, s: &State) {
+pub(super) fn save_state(final_path: &Path, s: &State) {
     if let Ok(d) = serde_json::to_vec(s) {
         let tmp = PathBuf::from(format!("{}.tmp", state_path(final_path).to_string_lossy()));
         if std::fs::write(&tmp, d).is_ok() {
@@ -323,7 +327,11 @@ pub async fn download(ctx: TaskCtx) -> TaskResult {
     if let Some(p) = ctx.job.output_paths.first() {
         let p = PathBuf::from(p);
         if let Some(st) = load_state(&p) {
-            let same = h.ranges && Some(st.total) == h.total && (st.etag.is_none() || h.etag.is_none() || st.etag == h.etag);
+            if h.is_html() {
+                return Err("The link now opens a web page, not a file (it may have expired).".into());
+            }
+            let same = h.ranges && h.total.is_some()
+                && !fresh::changed((Some(st.total), h.total), (&st.etag, &h.etag), (&st.last_modified, &h.last_modified));
             if same {
                 resume = Some((p, st));
             } else {
@@ -382,7 +390,7 @@ pub async fn download(ctx: TaskCtx) -> TaskResult {
             let f = std::fs::File::create(&part).map_err(|e| format!("Can't write {}: {e}", part.display()))?;
             f.set_len(total).map_err(|e| format!("Not enough space for the file: {e}"))?;
             let segs = split(total, s.connections.clamp(1, 32) as u64);
-            save_state(&final_path, &State { url: url.clone(), total, etag: h.etag.clone(), segments: segs.clone() });
+            save_state(&final_path, &State { url: url.clone(), total, etag: h.etag.clone(), last_modified: h.last_modified.clone(), segments: segs.clone() });
             segs
         }
     };
@@ -445,7 +453,7 @@ pub async fn download(ctx: TaskCtx) -> TaskResult {
         });
         if tick % 4 == 0 || all_done {
             let segments = sh.segs.lock().clone();
-            save_state(&final_path, &State { url: url.clone(), total, etag: h.etag.clone(), segments });
+            save_state(&final_path, &State { url: url.clone(), total, etag: h.etag.clone(), last_modified: h.last_modified.clone(), segments });
         }
         if all_done {
             break;

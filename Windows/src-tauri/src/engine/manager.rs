@@ -233,6 +233,7 @@ impl Manager {
                     && !matches!(j.status, JobStatus::Failed | JobStatus::Canceled)
                     && j.request.clips == req.clips
                     && j.request.audio_format.is_some() == req.audio_format.is_some()
+                    && j.request.audio_language == req.audio_language
             })
             .cloned()
     }
@@ -392,6 +393,41 @@ impl Manager {
         self.schedule();
     }
 
+    pub(super) fn is_running(&self, id: &str) -> bool { self.inner.lock().running.contains_key(id) }
+
+    /// Changes one job and lets the queue go on; `f` gets the job and whether it runs. An error leaves it as it was.
+    pub(super) fn change(&self, id: &str, f: impl FnOnce(&mut Job, bool) -> Result<(), String>) -> Result<Job, String> {
+        let job = {
+            let mut g = self.inner.lock();
+            let running = g.running.contains_key(id);
+            let j = g.jobs.iter_mut().find(|j| j.id == id).ok_or("This download is no longer in the list.")?;
+            f(j, running)?;
+            j.clone()
+        };
+        self.emit(Event::Job { job: job.clone() });
+        self.mark_dirty();
+        self.schedule();
+        Ok(job)
+    }
+
+    /// New places in the queue; `f` sees the list and gives back (id, place).
+    pub(super) fn reorder(&self, f: impl FnOnce(&[Job]) -> Vec<(String, f64)>) {
+        let mut moved = vec![];
+        {
+            let mut g = self.inner.lock();
+            for (id, place) in f(&g.jobs) {
+                if let Some(j) = g.jobs.iter_mut().find(|j| j.id == id) {
+                    j.queue_order = Some(place);
+                    moved.push(j.clone());
+                }
+            }
+        }
+        for job in moved {
+            self.emit(Event::Job { job });
+        }
+        self.mark_dirty();
+    }
+
     pub fn pause_all(&self) {
         let ids: Vec<String> = self
             .inner
@@ -430,7 +466,7 @@ impl Manager {
 
     // ---------- queue ----------
 
-    /// Starts queued jobs (oldest first) while fewer than max_active run; spreads the speed limit.
+    /// Starts queued jobs (in the order of engine::queue) while fewer than max_active run; spreads the speed limit.
     fn schedule(&self) {
         let mut start: Vec<TaskCtx> = vec![];
         {
@@ -440,13 +476,14 @@ impl Manager {
             let settings = g.settings.clone();
             let mut new_running = vec![];
             let running_ids: Vec<String> = g.running.keys().cloned().collect();
-            for j in g.jobs.iter_mut().rev() {
+            for id in super::queue::waiting(&g.jobs) {
                 if active >= max {
                     break;
                 }
-                if j.status != JobStatus::Queued || g_running_has(&running_ids, &j.id) {
+                if g_running_has(&running_ids, &id) {
                     continue;
                 }
+                let Some(j) = g.jobs.iter_mut().find(|j| j.id == id) else { continue };
                 j.status = JobStatus::Active;
                 j.error = None;
                 j.phase = Some("Starting".into());

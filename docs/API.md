@@ -8,7 +8,7 @@ The app runs a small HTTP server that only programs on the same computer can rea
 - The port in use and the token are in `~/Library/Application Support/Master Downloader/api.json`, which only you can read:
 
 ```json
-{"port": 47913, "token": "<64 characters>", "version": "3.1.0", "pid": 1234}
+{"port": 47913, "token": "<64 characters>", "version": "3.2.0", "pid": 1234}
 ```
 
 Send the token with each request:
@@ -49,6 +49,8 @@ Errors come back as `{"error": "what went wrong"}`:
 | GET | `/jobs/{id}` | One download, as `{"job"}` |
 | GET | `/jobs/{id}/wait` | `?timeout=600`: answers when the download is finished, failed, canceled or seeding, or after the timeout (3600 at most). Returns `{"job", "timed_out"}` |
 | POST | `/jobs/{id}/pause`, `/resume`, `/retry` | Returns `{"job"}` |
+| POST | `/jobs/{id}/link` | `{"url"}`: a fresh link for a file download that is stopped or waiting. It carries on only if the link leads to the same file; otherwise 400, and nothing changes. Returns `{"job"}` |
+| POST | `/jobs/{id}/move` | `{"to": "next"}`, `up` or `down`: the place of a waiting download in the queue. Returns `{"job"}` |
 | POST | `/jobs/{id}/stop` | Ends a live recording and keeps the file |
 | POST | `/jobs/{id}/files` | `{"priorities": [0, 4, 4]}`: which files of a torrent to download. 0 skips a file, 7 is first |
 | POST | `/jobs/{id}/split_chapters` | Cuts a finished video into one file for each chapter |
@@ -58,7 +60,7 @@ Errors come back as `{"error": "what went wrong"}`:
 | POST | `/torrent/stream` | `{"id", "file"}`: a local address (`{"url"}`) that plays a file of a torrent while it downloads. `file` is its index |
 | GET | `/remote` | Is the page for your phone on, and on which port |
 
-The Windows app has `/health`, `/sites`, `/networks`, `/probe`, `/add`, `/open` and `/jobs` with wait, pause, resume, retry and delete.
+The Windows app has `/health`, `/sites`, `/networks`, `/probe`, `/add`, `/open` and `/jobs` with wait, pause, resume, retry, link, move and delete.
 
 ## Add a download
 
@@ -83,6 +85,7 @@ Video and audio:
 | `quality` | `best`, or the height: `2160`, `1440`, `1080`, `720`, `480`, `360` |
 | `container` | `mp4`, `mkv`, `webm` or `any` |
 | `audio_format` | `mp3`, `m4a`, `opus`, `wav` or `flac` |
+| `audio_language` | A code from `audioLanguages`, such as `hi` or `es-419`. Without it, or when the video does not have it, the usual sound is used |
 | `clips` | `[{"start": "1:20", "end": "2:05", "label": "intro"}]`: one file for each. Times are seconds or `m:ss` |
 | `clip_start`, `clip_end` | The same for a single part |
 | `precise` | `true` cuts exactly at those times, which is slower |
@@ -122,6 +125,7 @@ Dates are ISO 8601. The most useful fields:
 {
   "kind": "media", "url": "https://…", "title": "…", "filename": "…", "size": 123,
   "thumbnail": "https://…", "duration": 19.0, "site": "…", "qualities": [1080, 720],
+  "audioLanguages": [{"code": "en", "original": true}, {"code": "hi", "original": false}],
   "chapters": [{"title": "…", "start": 0, "end": 30}],
   "entries": [{"index": 1, "title": "…", "url": "…", "duration": 60}],
   "torrentFiles": [{"index": 0, "path": "a/b.mp4", "size": 1}]

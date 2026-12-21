@@ -119,7 +119,7 @@ const ICONS = {
   gear: "M4 7h9M17 7h3M4 17h3M11 17h9" + ring(15, 7, 2) + ring(9, 17, 2), music: "M9 18V6l10-2v12" + ring(6.5, 18, 2.5) + ring(16.5, 16, 2.5),
   box: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9", disc: ring(12, 12, 9) + ring(12, 12, 2.5), doc: "M6 3h8l4 4v14H6zM9 12h6M9 16h6",
   x: "M6 6l12 12M18 6L6 18", down: "M12 4v11M7 11l5 5 5-5M5 20h14", more: "M5 12h.01M12 12h.01M19 12h.01", share: "M12 20V9M7 13l5-5 5 5M5 4h14",
-  filter: "M4 6h16M7 12h10M10 18h4", cut: "M8 8l12 11M8 16L20 5" + ring(6, 6, 2.5) + ring(6, 18, 2.5), retry: "M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5", file: "M6 3h8l4 4v14H6zM14 3v4h4", clear: "M5 7h14M8 7V4h8v3M7 7l1 13h8l1-13M9 12l6 5M15 12l-6 5",
+  filter: "M4 6h16M7 12h10M10 18h4", cut: "M8 8l12 11M8 16L20 5" + ring(6, 6, 2.5) + ring(6, 18, 2.5), up: "M12 20V9M7 14l5-5 5 5M5 4h14", spark: "M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z", retry: "M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5", file: "M6 3h8l4 4v14H6zM14 3v4h4", clear: "M5 7h14M8 7V4h8v3M7 7l1 13h8l1-13M9 12l6 5M15 12l-6 5",
 };
 const SVGNS = "http://www.w3.org/2000/svg";
 /** A small line icon; decorative, so hidden from screen readers. */
@@ -301,6 +301,13 @@ if (T) {
   addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea, .pick")) e.preventDefault(); });
   addEventListener("keydown", (e) => { if (e.key === "F5" || (e.ctrlKey && e.key.toLowerCase() === "r")) e.preventDefault(); });
 }
+
+/** What to do about a new version: shown in the main window and in Settings. */
+const updateSteps = () => [
+  ["Open the release page and download the file that ends in windows-setup.exe.", softBtn("Open the release page", () => act("open_release"))],
+  ["Run it. Windows may say it protected your PC, because the app is not signed: click More info, then Run anyway."],
+  ["It replaces this version. Your list, settings and unfinished downloads stay."],
+];
 
 /** A yes/no question in the window. Esc and the first button mean no. */
 function ask(title, text, yes) {

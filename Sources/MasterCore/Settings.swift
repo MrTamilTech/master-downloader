@@ -39,6 +39,10 @@ public struct AppSettings: Codable, Sendable {
     public var revealWhenDone: Bool = false
     public var launchAtLogin: Bool = false
     public var showDockIcon: Bool = true
+    /// Look on GitHub once a day whether there is a newer version. Only tells, never installs.
+    public var checkForUpdates: Bool = true
+    /// The new version whose notice was closed; the next one is told again.
+    public var updateSeen: String = ""
     public var categories: [CategoryRule] = AppSettings.defaultCategories
 
     // File engine

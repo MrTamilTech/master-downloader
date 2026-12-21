@@ -30,7 +30,7 @@ body:
     id: version
     attributes:
       label: App version and system version
-      placeholder: "3.1.0 on macOS 27.2"
+      placeholder: "3.2.0 on macOS 27.2"
     validations:
       required: true
   - type: textarea

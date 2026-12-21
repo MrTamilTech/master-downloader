@@ -12,6 +12,7 @@ struct MainView: View {
     var body: some View {
         VStack(spacing: 0) {
             TopLine().zIndex(1)
+            UpdateBanner()
             Group {
                 switch app.page {
                 case .downloads: JobList()
@@ -40,6 +41,7 @@ struct MainView: View {
                 .environmentObject(DownloadManager.shared)
                 .environmentObject(app)
         }
+        .sheet(item: $app.newLink) { NewLinkSheet(job: $0) }
         .onDrop(of: [.url, .fileURL, .plainText], isTargeted: $dropping) { providers in
             LinkText.read(providers) { text in AppModel.shared.openAdd(text) }
             return true

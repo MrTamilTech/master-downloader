@@ -56,6 +56,8 @@ enum CLI {
             case "list": return try await list(api, rest)
             case "status": return try await status(api, rest)
             case "pause", "resume", "retry": return try await control(api, command, rest)
+            case "link": return try await newLink(api, rest)
+            case "move": return try await move(api, rest)
             case "stop": return try await stopRecording(api, rest)
             case "transcribe": return try await transcribe(api, rest)
             case "split": return try await splitChapters(api, rest)
@@ -82,7 +84,7 @@ enum CLI {
 
     static func add(_ api: LocalAPI, _ argv: inout [String]) async throws -> Int32 {
         let spec = ArgSpec(
-            valued: ["quality", "folder", "name", "kind", "container", "items", "timeout", "subs-translate", "duration"],
+            valued: ["quality", "folder", "name", "kind", "container", "items", "timeout", "subs-translate", "duration", "audio-language"],
             repeated: ["clip"],
             flags: ["paused", "wait", "precise", "fast", "force", "split-chapters", "live-from-start"],
             optionalValued: ["audio": Set(Parse.audioFormats)],
@@ -108,6 +110,7 @@ enum CLI {
                 body["audio_format"] = .string(f.lowercased())
             }
         }
+        if let l = args["audio-language"] { body["audio_language"] = .string(l.trimmingCharacters(in: .whitespaces)) }
         if let q = args["quality"] {
             guard let nq = Parse.quality(q) else { throw CLIError.usage("Invalid --quality '\(q)' (try best, 2160, 1080, 720…)") }
             body["quality"] = .string(nq)
@@ -285,6 +288,9 @@ enum CLI {
         if let f = info["filename"]?.text, f != info["title"]?.text { rows.append(("File name", f)) }
         if let d = info["duration"]?.double, d > 0 { rows.append(("Duration", Fmt.duration(d))) }
         if let s = info["size"]?.double, s > 0 { rows.append(("Size", Fmt.bytes(s))) }
+        if let l = info["audioLanguages"]?.array, l.count > 1 {
+            rows.append(("Sound in", l.compactMap { a in a["code"]?.string.map { $0 + (a["original"]?.bool == true ? " (original)" : "") } }.joined(separator: ", ")))
+        }
         if let q = info["qualities"]?.array, !q.isEmpty {
             rows.append(("Qualities", q.compactMap { $0.int.map { "\($0)p" } ?? $0.string }.joined(separator: ", ")))
         }
@@ -395,6 +401,24 @@ enum CLI {
             let j = try await api.control(id, action)
             Out.line("\(verb)  \(Style.bold(Fmt.shortID(id)))  \(Style.status(j["status"]?.string ?? ""))  \(Fmt.title(j))")
         }
+        return ExitCode.ok
+    }
+
+    static func newLink(_ api: LocalAPI, _ argv: [String]) async throws -> Int32 {
+        let args = try ArgParser.parse(argv, ArgSpec(), command: "link")
+        guard args.positionals.count == 2 else { throw CLIError.usage("Usage: masterdl link <id> <new-url>") }
+        let id = try await api.resolveID(args.positionals[0])
+        let j = try await api.control(id, "link", body: ["url": .string(args.positionals[1])], timeout: 240)
+        Out.line("New link  \(Style.bold(Fmt.shortID(id)))  \(Style.status(j["status"]?.string ?? ""))  \(Fmt.title(j))")
+        return ExitCode.ok
+    }
+
+    static func move(_ api: LocalAPI, _ argv: [String]) async throws -> Int32 {
+        let args = try ArgParser.parse(argv, ArgSpec(), command: "move")
+        guard args.positionals.count == 2, Parse.moves.contains(args.positionals[1].lowercased()) else { throw CLIError.usage("Usage: masterdl move <id> up|down|next") }
+        let id = try await api.resolveID(args.positionals[0])
+        let j = try await api.control(id, "move", body: ["to": .string(args.positionals[1].lowercased())])
+        Out.line("Moved  \(Style.bold(Fmt.shortID(id)))  \(Fmt.title(j))")
         return ExitCode.ok
     }
 

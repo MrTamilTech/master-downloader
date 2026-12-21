@@ -217,6 +217,7 @@ enum MCPTools {
             "quality": str("Maximum video height: best (default), 2160, 1440, 1080, 720, 480 or 360. \"1080p\"/\"4k\" also accepted."),
             "container": str("Video container.", enum: Parse.containers),
             "audio_format": str("Audio file format; implies kind=audio.", enum: Parse.audioFormats),
+            "audio_language": str("Language code of the sound for a video that has several (see probe_link audioLanguages), e.g. \"en\", \"hi\". Default: the original."),
             "clip_start": str("Start of the part to download. " + timeHelp + " Omit for the beginning."),
             "clip_end": str("End of the part to download. " + timeHelp + " Omit for the end."),
             "precise": bool("Frame-accurate clip cut (re-encodes, slower). false = fast cut that may snap to nearby keyframes.", default: false),
@@ -245,6 +246,7 @@ enum MCPTools {
             body["quality"] = .string(nq)
         }
         if let c = try args.oneOf("container", Parse.containers) { body["container"] = .string(c) }
+        if let l = args.string("audio_language") { body["audio_language"] = .string(l) }
         let start = try args.time("clip_start"), end = try args.time("clip_end")
         if let s = start, let e = end, e <= s { throw CLIError.usage("clip_end (\(Fmt.clock(e))) must be after clip_start (\(Fmt.clock(s)))") }
         if let start { body["clip_start"] = .number(start) }
@@ -443,11 +445,12 @@ enum MCPTools {
     // MARK: control
 
     static let controlDownload = MCPTool(
-        name: "control_download", title: "Pause / resume / retry / remove",
-        description: "Pause, resume, retry (after failure) or remove a download. remove only takes it off Master Downloader's list unless delete_files=true, which also deletes the downloaded file(s) from disk.",
+        name: "control_download", title: "Pause / resume / retry / move / remove",
+        description: "Pause, resume, retry (after failure) or remove a download. new_link gives a stopped file download a fresh link (its old one ran out): it is checked to be the same file, then the download carries on from where it stopped. start_next, move_up and move_down change the place of a download that waits in line. remove only takes it off Master Downloader's list unless delete_files=true, which also deletes the downloaded file(s) from disk.",
         properties: [
             "id": idProp,
             "action": str("What to do.", enum: Parse.actions),
+            "url": str("With action=new_link: the fresh link to the same file."),
             "delete_files": bool("With action=remove: also delete the downloaded files from disk.", default: false),
         ],
         required: ["id", "action"],
@@ -460,6 +463,14 @@ enum MCPTools {
             let del = try args.bool("delete_files", default: false)
             try await api.remove(id, deleteFiles: del)
             return .ok("Removed download \(id)\(del ? " and deleted its files" : " (files kept on disk)").")
+        }
+        if action == "new_link" {
+            let job = try await api.control(id, "link", body: ["url": .string(try args.required("url"))], timeout: 240)
+            return .ok("The new link works: \(Fmt.title(job)) is now \(job["status"]?.string ?? "?").", Compact.job(job))
+        }
+        if let to = ["start_next": "next", "move_up": "up", "move_down": "down"][action] {
+            let job = try await api.control(id, "move", body: ["to": .string(to)])
+            return .ok("Moved \(Fmt.title(job)) in the line.", Compact.job(job))
         }
         let job = try await api.control(id, action)
         let verb = ["pause": "Paused", "resume": "Resumed", "retry": "Retrying", "stop": "Stopped recording"][action]!

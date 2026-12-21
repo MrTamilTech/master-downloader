@@ -80,6 +80,7 @@ public enum LinkResolver {
         info.mimeType = p.mimeType
         info.resumable = p.resumable
         info.etag = p.etag
+        info.lastModified = p.lastModified
         info.site = p.finalURL.host
         return info
     }

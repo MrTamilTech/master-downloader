@@ -234,6 +234,7 @@ struct ClipEditorView: View {
 
     private var footer: some View {
         let n = model.usable.count
+        let spoken = AudioLanguage.list(model.info?.formats ?? [])
         return VStack(alignment: .leading, spacing: 10) {
             if let e = model.addError { AddTroubleView(raw: e, adding: true) }
             HStack(spacing: 12) {
@@ -254,6 +255,10 @@ struct ClipEditorView: View {
                      : "Fast cut is instant, but it can start a second or two early.")
                     .font(Type.small).foregroundStyle(Ink.dim).lineLimit(1)
                 Spacer(minLength: 0)
+                if spoken.count > 1 {
+                    Text("Sound in").font(Type.small).foregroundStyle(Ink.dim)
+                    Pick(label: "Sound in", selection: $model.audioLanguage, options: AddFormats.languages(spoken))
+                }
                 if !model.audioOnly, model.canClip, !(model.info?.chapters.isEmpty ?? true) {
                     Toggle(isOn: $model.splitChapters) { Text("With one file per chapter").font(Type.small).foregroundStyle(Ink.text) }
                         .toggleStyle(AddCheck()).help("For the full video: also saves every chapter as its own file")

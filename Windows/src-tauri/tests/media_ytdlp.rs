@@ -279,3 +279,26 @@ async fn net_cancel_kills_process() {
     let _ = std::fs::remove_dir_all(&folder);
     let _ = std::fs::remove_dir_all(&home);
 }
+
+#[test]
+fn sound_language() {
+    let f = |r: &AddRequest, k| { let a = args_for(r, k); a[a.iter().position(|x| x == "-f").unwrap() + 1].clone() };
+    let mut r = AddRequest { audio_language: Some("hi".into()), ..Default::default() };
+    assert_eq!(f(&r, JobKind::Video), "bv+ba[language=hi]/b[language=hi]/bv*+ba/b");
+    assert_eq!(f(&r, JobKind::Audio), "ba[language=hi]/b[language=hi]/ba/b");
+    assert!(has_pair(&args_for(&r, JobKind::Video), "-o", "%(title).150B (hi).%(ext)s"));
+    r.audio_language = Some("hi]/b".into());
+    assert_eq!(f(&r, JobKind::Video), "bv*+ba/b");
+
+    let j = serde_json::json!({ "title": "t", "formats": [
+        { "vcodec": "none", "acodec": "mp4a", "language": "hi", "language_preference": -1, "filesize": 10 },
+        { "vcodec": "none", "acodec": "mp4a", "language": "en", "language_preference": 10, "filesize": 12 },
+        { "vcodec": "avc1.64", "acodec": "none", "height": 1080, "filesize": 100 },
+        { "vcodec": "av01", "acodec": "none", "height": 1080, "filesize_approx": 150.5 },
+        { "vcodec": "vp9", "acodec": "none", "height": 2160, "filesize": 900 },
+    ] });
+    let i = parse_probe(&j, "https://e.com/v");
+    assert_eq!(i.audio_languages, [AudioLanguage { code: "en".into(), original: true }, AudioLanguage { code: "hi".into(), original: false }]);
+    assert_eq!(i.sizes, [VideoSize { height: 2160, any: 912, mp4: 912 }, VideoSize { height: 1080, any: 162, mp4: 112 }]);
+    assert_eq!(i.audio_size, Some(12));
+}

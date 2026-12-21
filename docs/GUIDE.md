@@ -18,6 +18,9 @@ What each part of Master Downloader does, and what to know before you use it. St
 
 A file is split into parts that download at the same time. If one part gets slow, a faster connection takes over its work. When a server does not allow this, the app uses one connection.
 
+- **A link that ran out.** Many sites give links that stop working after a while. Press **Use a new link** on the download, open the page again, copy the new link and paste it. The app compares the size and a few pieces of the file with what you already have. If they match, it carries on from there. If not, it says so and leaves your download as it was.
+- **Order.** Right-click a waiting download to start it next, or to move it up or down.
+- **Free space.** The Add window shows how much is free where the file goes, and warns when it will not fit. Some sites do not tell the size before the download starts.
 - **Mirrors.** Open a `.meta4` or `.metalink` link, or enter mirrors in the Add window under **Mirrors and proxy**. A mirror is used only if it has a file of the same size and can resume.
 - **Checksums.** Enter one when you add a file, such as `sha256:…`. Metalink files bring their own.
 - **Proxy.** One for everything in Settings > Networks, or one for a single download. HTTP and SOCKS5 work.
@@ -36,6 +39,7 @@ If your Mac is on Wi-Fi and Ethernet, or also on a phone's hotspot, one download
 The app uses yt-dlp, so it works with the sites yt-dlp supports.
 
 - **Clips.** Mark a start and an end in the clip editor. Add more parts and each becomes its own file. **Fast cut** starts at the nearest place the video allows, so it may begin a little early. **Exact cut** cuts where you say, and takes a little longer because it converts the video.
+- **Sound language.** Some videos have sound in several languages. Choose one under **Sound in** in the Add window or the clip editor. The language is added to the file's name.
 - **Chapters.** Pick chapters as clips, or save one file for each.
 - **Live streams.** Record from now or from the beginning, with a time limit if you like. Use **Stop recording** to end it, and the file will play.
 - **Subtitles.** Saved inside the video. You can also ask for a translation if the site offers one. Sites limit this, so it sometimes fails. The video is still saved.
@@ -128,5 +132,7 @@ The Premiere Pro and After Effects panels have not been tested in those apps yet
 |---|---|
 | Finished files | Your Downloads folder, or the folder in Settings > General |
 | Settings, list, feeds, statistics, log | `~/Library/Application Support/Master Downloader` |
+
+The app looks on GitHub for a new version shortly after it starts and then once a day, and tells you when there is one. It does not install it. You can turn this off, or look right away, in Settings > General.
 
 To remove the app, quit it from the menu bar, then delete it and that folder.

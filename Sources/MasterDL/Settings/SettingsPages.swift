@@ -58,6 +58,8 @@ struct GeneralPage: View {
             // Leaving the Dock hides the app's windows: bring this one back.
             DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true); w?.makeKeyAndOrderFront(nil) }
         }))
+        SetSwitch(.updates, $model.s.checkForUpdates)
+        UpdateLine()
 
         SetHead("Sounds")
         SetSwitch(.sounds, $model.s.sounds)

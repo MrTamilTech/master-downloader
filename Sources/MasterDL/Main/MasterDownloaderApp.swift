@@ -43,7 +43,7 @@ extension Notification.Name { static let focusBar = Notification.Name("MasterDLF
 final class LinkWindow: NSWindow {
     @objc func paste(_ sender: Any?) {
         // With the Add sheet open this would throw away what was chosen in it.
-        guard AppModel.shared.addRequest == nil, attachedSheet == nil else { return }
+        guard AppModel.shared.addRequest == nil, AppModel.shared.newLink == nil, attachedSheet == nil else { return }
         let b = NSPasteboard.general
         let files = (b.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []).filter { $0.pathExtension.lowercased() == "torrent" }
         let text = files.isEmpty ? b.string(forType: .string) ?? "" : files.map(\.path).joined(separator: "\n")
@@ -103,6 +103,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         guard let w = window, n.object as? NSWindow === w else { return }
         WindowFeed.shared.visible = false
         AppModel.shared.addRequest = nil
+        AppModel.shared.newLink = nil
         w.saveFrame(usingName: "MasterDownloaderWindow")
         w.setFrameAutosaveName("")
         w.delegate = nil
@@ -191,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         if s.autoUpdateYtdlp || Tools.ytdlp == nil { ToolUpdater.scheduleDaily() }
+        UpdateNotice.shared.start()
     }
 
     func applyAppearance() {

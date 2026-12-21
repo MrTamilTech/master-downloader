@@ -10,7 +10,7 @@ const hide = () => call("panel_hide");
 function draw() {
   if (!open) return;
   const all = [...jobs.values()], rank = { active: 0, queued: 1, paused: 2 };
-  const now = all.filter((j) => RUNNING.includes(j.status)).sort((a, b) => rank[a.status] - rank[b.status] || a.created_at - b.created_at);
+  const now = all.filter((j) => RUNNING.includes(j.status)).sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "queued" ? (a.queue_order ?? a.created_at) - (b.queue_order ?? b.created_at) : a.created_at - b.created_at));
   const act_ = now.filter((j) => j.status === "active"), speed = act_.reduce((a, j) => a + (j.speed || 0), 0);
   const done = all.filter((j) => j.status === "completed" && j.output_paths?.length && Date.now() - (j.finished_at || 0) < 86400000).sort((a, b) => b.finished_at - a.finished_at).slice(0, 3);
   const waiting = now.length - act_.length;

@@ -47,6 +47,8 @@ final class ClipModel: ObservableObject {
     @Published var audioOnly = false
     @Published var quality = SettingsStore.shared.current.defaultQuality
     @Published var audioFormat = SettingsStore.shared.current.defaultAudioFormat
+    /// "" = the original sound.
+    @Published var audioLanguage = ""
     @Published var precise = SettingsStore.shared.current.preciseClips
     @Published var adding = false
     @Published var clips: [ClipSegment] = []
@@ -414,6 +416,7 @@ final class ClipModel: ObservableObject {
         var v = VideoOptions()
         let s = SettingsStore.shared.current
         v.quality = quality
+        if !audioLanguage.isEmpty { v.audioLanguage = audioLanguage }
         v.container = s.defaultContainer
         v.preciseCut = precise
         v.subtitles = s.embedSubtitles

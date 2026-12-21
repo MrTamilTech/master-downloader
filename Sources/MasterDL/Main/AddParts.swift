@@ -79,6 +79,28 @@ enum AddFormats {
     static let container: [(value: String, title: String)] = [("mp4", "MP4"), ("mkv", "MKV"), ("webm", "WebM"), ("any", "Original")]
     private static let standard = [4320, 2160, 1440, 1080, 720, 480, 360, 240]
 
+    /// "Hindi", "Spanish (Latin America)"; the code itself when macOS has no name for it.
+    static func language(_ code: String) -> String { Locale(identifier: "en").localizedString(forIdentifier: code) ?? code }
+
+    /// The original first; that one is what you get when nothing is chosen.
+    static func languages(_ list: [AudioLanguage]) -> [(value: String, title: String)] {
+        (list.contains(where: \.original) ? [] : [(value: "", title: "The usual one")]) + list.map { (value: $0.original ? "" : $0.code, title: language($0.code) + ($0.original ? " (original)" : "")) }
+    }
+
+    /// Roughly what a video takes, from the sizes the site gives. nil when it gives none.
+    static func size(_ formats: [MediaFormat], quality: String, container: String, audioOnly: Bool) -> Int64? {
+        let sound = formats.filter { $0.hasAudio && !$0.hasVideo }.compactMap(\.size).max()
+        if audioOnly { return sound }
+        let pictures = formats.filter { $0.hasVideo && $0.size != nil }
+        let limit = Int(quality) ?? .max
+        guard let h = pictures.compactMap(\.height).filter({ $0 <= limit }).max() ?? pictures.compactMap(\.height).min() else { return nil }
+        var same = pictures.filter { $0.height == h }
+        let h264 = same.filter { ($0.vcodec ?? "").hasPrefix("avc") }
+        if container == "mp4", !h264.isEmpty { same = h264 }
+        guard let best = same.max(by: { $0.size! < $1.size! }) else { return nil }
+        return best.size! + (best.hasAudio ? 0 : sound ?? 0)
+    }
+
     /// Site names as people know them.
     static func site(_ s: String) -> String { s == "Youtube" ? "YouTube" : s }
 

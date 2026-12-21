@@ -34,7 +34,7 @@ struct SettingInfo {
 enum SettingID: String, CaseIterable, Identifiable {
     // General
     case downloadFolder, sortFolders, duplicates, openWhenDone, revealWhenDone, concurrent
-    case schedule, scheduleHours, whenQueueDone, openAtLogin, dockIcon, sounds, quietCalls, haptics, eventSounds
+    case schedule, scheduleHours, whenQueueDone, openAtLogin, dockIcon, updates, sounds, quietCalls, haptics, eventSounds
     // Networks
     case networkList, combine, perNetwork, perFile, hedging, retries, forgetServers, speedLimit, battery, batterySpeed
     case networkLimits, capResetDay, helpCaps, proxy, helpProxy
@@ -78,6 +78,7 @@ enum SettingID: String, CaseIterable, Identifiable {
         case .whenQueueDone: .init(.general, "When everything is done", "macOS may ask once to let the app control System Events", "schedule sleep shut down shutdown quit")
         case .openAtLogin: .init(.general, "Open at login", "Starts with your Mac and waits in the menu bar", "launch startup start login item boot background")
         case .dockIcon: .init(.general, "Show in the Dock", "When off, the app is only in the menu bar", "dock icon menu bar")
+        case .updates: .init(.general, "Tell me about new versions", "Asks GitHub when the app starts, and then once a day. Nothing is installed by itself", "update upgrade release check version")
         case .sounds: .init(.general, "Play sounds", "", "audio mute")
         case .quietCalls: .init(.general, "Stay quiet during calls", "Silent while Zoom, Teams, FaceTime, Webex or Slack is in front. Failed downloads still make a sound", "mute meeting")
         case .haptics: .init(.general, "Trackpad taps", "A light tap when you drop or copy something", "haptic feedback vibration")

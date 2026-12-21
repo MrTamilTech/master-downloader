@@ -29,12 +29,12 @@ Do both on the same Mac, one after the other. **Do not run `brew upgrade` in bet
 ```bash
 scripts/build-app.sh
 scripts/collect-sources.sh mac
-ditto -c -k --keepParent "build/Master Downloader.app" "build/Master-Downloader-3.1.0-mac.zip"
+ditto -c -k --keepParent "build/Master Downloader.app" "build/Master-Downloader-3.2.0-mac.zip"
 ```
 
 - `build-app.sh` copies the licences into the app and writes `build/BUNDLED_VERSIONS.txt`. It stops if a library has no folder in `licenses/`. In that case add its licence there and a line in `THIRD_PARTY_NOTICES.md`.
 - It also prints the newest macOS version that a bundled library was made for. Homebrew builds libraries for the macOS version you are on. **Write that version in the release notes,** because the app may not start on older ones.
-- `collect-sources.sh` reads that list and downloads each source archive from its project, checked against the checksum in the Homebrew formula that was installed. It adds the formulas and their patches. The result is `build/sources/Master-Downloader-3.1.0-mac-sources.tar`.
+- `collect-sources.sh` reads that list and downloads each source archive from its project, checked against the checksum in the Homebrew formula that was installed. It adds the formulas and their patches. The result is `build/sources/Master-Downloader-3.2.0-mac-sources.tar`.
 
 Then run the app as if this Mac had no Homebrew, and save one clip and one https torrent. This catches anything that still depends on your own Mac:
 
@@ -66,10 +66,10 @@ Windows/scripts/build-windows.sh
 
 ```bash
 cd build
-cp "../Windows/dist/Master Downloader_3.1.0_x64-setup.exe" Master-Downloader-3.1.0-windows-setup.exe
-shasum -a 256 Master-Downloader-3.1.0-{mac.zip,windows-setup.exe} > SHA256SUMS.txt
-gh release create v3.1.0 --draft --title "3.1.0" --notes-file notes.md \
-  Master-Downloader-3.1.0-mac.zip sources/Master-Downloader-3.1.0-mac-sources.tar Master-Downloader-3.1.0-windows-setup.exe SHA256SUMS.txt
+cp "../Windows/dist/Master Downloader_3.2.0_x64-setup.exe" Master-Downloader-3.2.0-windows-setup.exe
+shasum -a 256 Master-Downloader-3.2.0-{mac.zip,windows-setup.exe} > SHA256SUMS.txt
+gh release create v3.2.0 --draft --title "3.2.0" --notes-file notes.md \
+  Master-Downloader-3.2.0-mac.zip sources/Master-Downloader-3.2.0-mac-sources.tar Master-Downloader-3.2.0-windows-setup.exe SHA256SUMS.txt
 ```
 
 3. Download the draft's files on another Mac, follow the install steps in the README, and only then publish.

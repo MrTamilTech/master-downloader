@@ -3153,12 +3153,13 @@ dependencies = [
 
 [[package]]
 name = "masterdl-win"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "anyhow",
  "axum",
  "bytes",
  "dirs 5.0.1",
+ "httpdate",
  "if-addrs",
  "libc",
  "librqbit",

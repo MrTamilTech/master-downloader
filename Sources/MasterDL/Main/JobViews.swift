@@ -27,6 +27,9 @@ struct JobRow: View {
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     Text(ask.say).font(Type.body).foregroundStyle(ask.bad ? Ink.bad : Ink.text).lineLimit(3).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
                     if job.status == .choosing { Button("Choose files") { app.picking = false; app.picked.set(job.id); app.expanded = job.id }.buttonStyle(.glow(.blue)) }
+                    if job.status == .failed, DownloadManager.canRefreshLink(job) {
+                        Button("Use a new link") { app.newLink = job }.buttonStyle(.glass(.blue)).help("Carries on from where it stopped, with a fresh link to the same file")
+                    }
                 }
                 .padding(.leading, 34 + 13 + (job.isNow ? 60 : 48)).padding(.top, 7)
             }
@@ -72,6 +75,9 @@ struct JobRow: View {
                     IconButton("play.fill", job.status == .scheduled ? "Start now" : "Resume", .glowRound(.green)) { m.resume(job.id) }
                 } else if job.status == .failed {
                     IconButton("arrow.clockwise", "Try again", .glowRound(.green)) { m.retry(job.id) }
+                }
+                if job.status == .queued, QueueOrder.moves([job.id], in: m.jobs).contains(.next) {
+                    IconButton("arrow.up.to.line", "Start next", .glassRound(.blue)) { m.moveInQueue([job.id], .next) }
                 }
                 RemoveButton(job: job)
             }
@@ -173,6 +179,21 @@ extension Job {
 
 // MARK: right-click menu
 
+/// Where waiting downloads stand in line. Shown only when moving them would change something.
+struct QueueButtons: View {
+    let jobs: [Job]
+    var body: some View {
+        let ids = Set(jobs.filter { $0.status == .queued }.map(\.id)), can = QueueOrder.moves(ids, in: DownloadManager.shared.jobs)
+        if !can.isEmpty {
+            Divider()
+            if can.contains(.next) { Button("Start next") { DownloadManager.shared.moveInQueue(ids, .next) } }
+            if can.contains(.up) { Button("Move up") { DownloadManager.shared.moveInQueue(ids, .up) } }
+            if can.contains(.down) { Button("Move down") { DownloadManager.shared.moveInQueue(ids, .down) } }
+            Divider()
+        }
+    }
+}
+
 /// Everything that can be done with one download, or with several picked ones.
 struct JobMenu: View {
     let jobs: [Job]
@@ -188,6 +209,8 @@ struct JobMenu: View {
             Button(jobs.allSatisfy { $0.status == .scheduled } ? "Start now" : "Resume") { each(\.canResume, m.resume) }
         }
         if jobs.contains(where: { $0.status == .failed }) { Button("Try again") { each({ $0.status == .failed }, m.retry) } }
+        if jobs.count == 1, let j = jobs.first, DownloadManager.canRefreshLink(j) { Button("Use a new link…") { app.newLink = j } }
+        QueueButtons(jobs: jobs)
         if jobs.contains(where: { $0.outputPath != nil }) {
             Button("Open") { jobs.forEach(app.openFile) }
             Button(jobs.count > 1 ? "Copy files" : "Copy file") { copyFiles() }

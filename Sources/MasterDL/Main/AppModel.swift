@@ -78,6 +78,8 @@ final class AppModel: ObservableObject {
     /// Set to scroll the list to a download.
     @Published var scrollTo: String?
     @Published var addRequest: AddRequest?
+    /// The download that is getting a new link.
+    @Published var newLink: Job?
     @Published var toast: String?
     private(set) var toastAction: (title: String, run: @MainActor () -> Void)?
 

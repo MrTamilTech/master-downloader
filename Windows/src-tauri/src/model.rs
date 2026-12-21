@@ -75,6 +75,8 @@ pub struct AddRequest {
     pub quality: Option<String>,       // "best" | "2160" | "1080" | ...
     pub container: Option<String>,     // "mp4" | "mkv" | "webm" | "any"
     pub audio_format: Option<String>,  // set => audio only: mp3 | m4a | opus | wav | flac
+    /// Sound language of a video that has several ("hi"); None = the original.
+    pub audio_language: Option<String>,
     pub format_id: Option<String>,
     pub clips: Vec<ClipRange>,
     pub precise_cut: Option<bool>,
@@ -134,6 +136,8 @@ pub struct Job {
     /// unix ms
     pub created_at: i64,
     pub finished_at: Option<i64>,
+    /// Place among the waiting downloads once someone moved it (see engine::queue); else created_at counts.
+    pub queue_order: Option<f64>,
     /// bytes per network name (multi-network files)
     pub per_network: Vec<(String, u64)>,
     /// The same with speed and connections, in the Mac app's shape (the extension and the CLI read it).
@@ -149,7 +153,7 @@ impl Default for Job {
             id: uuid::Uuid::new_v4().simple().to_string()[..8].to_uppercase(),
             url: String::new(), kind: JobKind::File, status: JobStatus::Queued, title: String::new(),
             site: None, thumbnail: None, folder: String::new(), output_paths: vec![], downloaded: 0, total: None,
-            speed: 0.0, eta: None, phase: None, error: None, created_at: now_ms(), finished_at: None,
+            speed: 0.0, eta: None, phase: None, error: None, created_at: now_ms(), finished_at: None, queue_order: None,
             per_network: vec![], networks: BTreeMap::new(), torrent: None, request: AddRequest::default(),
         }
     }
@@ -175,8 +179,21 @@ pub struct LinkInfo {
     pub is_playlist: bool,
     pub playlist_count: Option<u32>,
     pub is_live: bool,
+    /// Languages the video has sound in, the original first.
+    pub audio_languages: Vec<AudioLanguage>,
+    /// About how many bytes a video takes with its sound, for each height the site gives sizes for; tallest first.
+    pub sizes: Vec<VideoSize>,
+    /// Bytes of the sound alone.
+    pub audio_size: Option<u64>,
     pub error: Option<String>,
 }
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
+pub struct AudioLanguage { pub code: String, pub original: bool }
+
+/// mp4 = what is saved when MP4 is chosen, which prefers H.264.
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
+pub struct VideoSize { pub height: u32, pub any: u64, pub mp4: u64 }
 
 // ---------- settings ----------
 
@@ -198,6 +215,8 @@ pub struct Settings {
     pub close_to_tray: bool,
     pub start_at_login: bool,
     pub start_minimized: bool,
+    /// Look on GitHub once a day whether a newer version is out.
+    pub check_updates: bool,
     pub notifications: bool,
     // quick access
     pub clipboard_watch: bool,
@@ -220,7 +239,7 @@ impl Default for Settings {
         Settings {
             download_folder: default_download_folder(), auto_folders: true, max_active: 3, connections: 8,
             speed_limit_kbps: 0, disabled_networks: vec![], use_all_networks: true,
-            close_to_tray: true, start_at_login: true, start_minimized: false, notifications: true,
+            close_to_tray: true, start_at_login: true, start_minimized: false, check_updates: true, notifications: true,
             clipboard_watch: true, island: true, hotkey: "Ctrl+Alt+D".into(),
             quality: "best".into(), container: "mp4".into(), precise_cut: true, audio_format: "mp3".into(),
             auto_update_ytdlp: true, seed_after: false, theme: "system".into(),

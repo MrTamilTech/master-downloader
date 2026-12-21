@@ -71,13 +71,23 @@ function dayName(ms) {
   if (days < 7) return d.toLocaleDateString("en", { weekday: "long" });
   return d.toLocaleDateString("en", { day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
+// The line of waiting downloads: when it was added, until someone moves it (engine/queue.rs).
+const placeOf = (j) => j.queue_order ?? j.created_at;
+/** Which moves would change something for this one: {next, up, down}. */
+function movesOf(j) {
+  if (j.status !== "queued") return {};
+  const at = placeOf(j), others = [...jobs.values()].filter((x) => x.status === "queued" && x.id !== j.id);
+  const up = others.some((x) => placeOf(x) < at);
+  return { next: up, up, down: others.some((x) => placeOf(x) > at) };
+}
+const move = (id, to) => act("move_in_queue", { ids: [id], to });
 function groups() {
   const list = [...jobs.values()].filter(visible).sort((a, b) => whenOf(b) - whenOf(a));
   const now = list.filter(isNow), out = [];
   if (now.length) {
     const rank = { active: 0, queued: 1, paused: 2 };
     // running first; inside each, the oldest on top so rows don't jump when something is added
-    now.sort((a, b) => rank[a.status] - rank[b.status] || a.created_at - b.created_at);
+    now.sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "queued" ? placeOf(a) - placeOf(b) : a.created_at - b.created_at));
     out.push({ title: "Now", id: "note-now", list: now });
   }
   for (const j of list) {
@@ -135,7 +145,7 @@ function netsOf(x) {
 }
 function rowFor(j) {
   let r = rows.get(j.id);
-  const key = [j.status, openId === j.id, (j.output_paths || []).length, !!j.thumbnail, j.folder].join();
+  const key = [j.status, openId === j.id, (j.output_paths || []).length, !!j.thumbnail, j.folder, Object.values(movesOf(j))].join();
   if (!r) { r = { el: h("div", { class: "row", "data-id": j.id }), key: "" }; rows.set(j.id, r); bindRow(r.el, j.id); }
   if (r.key !== key) {
     const had = r.el.contains(document.activeElement);
@@ -162,6 +172,8 @@ function build(r, j) {
 function cardButtons(j) {
   const id = j.id, path = mainPath(j), done = j.status === "completed", out = [];
   if (["active", "queued"].includes(j.status)) out.push(btn("amber glow", "pause", "Pause", () => act("pause", { id })));
+  if (movesOf(j).next) out.push(btn("blue tint", "up", "Start next", () => move(id, "next")));
+  if (canRelink(j) && j.status === "failed") out.push(btn("blue tint", "link", "New link", () => newLink(id), { title: "Carry on with a fresh link to the same file" }));
   if (j.status === "seeding") out.push(btn("amber tint", "pause", "Pause", () => act("pause", { id })));
   if (j.status === "paused") out.push(btn("green glow", "play", "Resume", () => act("resume", { id })));
   if (j.status === "failed" || j.status === "canceled") out.push(btn("blue glow", "retry", "Retry", () => act("retry", { id })));
@@ -291,6 +303,34 @@ async function showJob(id) {
 }
 
 // ---------- actions ----------
+const canRelink = (j) => j.kind === "file" && ["failed", "paused", "queued"].includes(j.status);
+/** Gives a stopped download a fresh link to the same file, so it carries on instead of starting over. */
+async function newLink(id) {
+  const j = jobs.get(id);
+  if (!j) return;
+  const copied = ((await call("clipboard_links").catch(() => null)) || [])[0];
+  const field = h("input", { class: "field", "aria-label": "New link", placeholder: "https://", spellcheck: "false", value: /^https?:/i.test(copied || "") && copied !== j.url ? copied : "", oninput: () => { bad.textContent = ""; go.disabled = !field.value.trim(); } });
+  const bad = h("p", { class: "bad pick", role: "alert" });
+  const go = h("button", { type: "submit", class: "primary" }, "Carry on");
+  const d = h("dialog", { class: "ask calm", "aria-label": "Use a new link" }, h("form", { onsubmit: async (e) => {
+    e.preventDefault();
+    if (go.disabled) return;
+    go.disabled = field.disabled = true; go.textContent = "Checking the file"; bad.textContent = "";
+    try {
+      const x = await call("refresh_link", { id, url: field.value.trim() });
+      d.close();
+      toast(x?.downloaded > 0 ? "Same file. The download carries on" : "The download starts with the new link", null, 3000);
+    } catch (err) { bad.textContent = String(err); go.disabled = field.disabled = false; go.textContent = "Carry on"; field.focus(); }
+  } }, h("h2", {}, "Use a new link"), h("p", { class: "cut", title: j.title }, j.title),
+    h("p", { class: "dim" }, "Many sites give links that stop working after a while. Open the page again, copy the new download link and paste it here." + (j.downloaded > 0 ? ` Master Downloader checks that it is the same file and keeps the ${fmtBytes(j.downloaded)} you already have.` : "")),
+    /^https?:/i.test(j.request?.referrer || "") && h("div", { class: "words" }, softBtn("Open the page it came from", () => act("open_referrer", { id }), { title: j.request.referrer })),
+    field, bad, h("div", { class: "askrow" }, softBtn("Cancel", () => d.close()), go)));
+  go.disabled = !field.value;
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d);
+  d.showModal();
+  field.focus(); field.select();
+}
 const mainPath = (j) => (j.output_paths || [])[0];
 async function openFile(j) { try { await call("open_path", { path: mainPath(j) }); } catch { toast("The file can't be opened. It may have been moved or deleted."); } }
 async function copy(text, what) { if ((await act("copy_text", { text })) !== undefined) toast(what + " copied", null, 2000); }
@@ -367,6 +407,10 @@ function actionsOf(j) {
     ["active", "queued", "seeding"].includes(j.status) && { icon: "pause", label: "Pause", run: () => act("pause", { id }) },
     j.status === "paused" && { icon: "play", label: "Resume", run: () => act("resume", { id }) },
     (j.status === "failed" || j.status === "canceled") && { icon: "retry", label: "Retry", run: () => act("retry", { id }) },
+    canRelink(j) && { icon: "link", label: "Use a new link", run: () => newLink(id) },
+    movesOf(j).next && { icon: "up", label: "Start next", run: () => move(id, "next") },
+    movesOf(j).up && { icon: "up", label: "Move up", run: () => move(id, "up") },
+    movesOf(j).down && { icon: "down", label: "Move down", run: () => move(id, "down") },
     done && path && { icon: "open", label: "Open", run: () => openFile(j) },
     { icon: "folder", label: "Show in folder", run: () => act("reveal_path", { path: path || j.folder }) },
     "-",
@@ -436,6 +480,18 @@ async function netsPop() {
   const t = setInterval(async () => { const was = JSON.stringify(nets); await loadNets(); if (JSON.stringify(nets) !== was) draw(); }, 5000);
   if (showPop(box, $("#nets"), () => clearInterval(t))) $("input", box)?.focus({ focusVisible: false });
   else clearInterval(t);
+}
+
+// ---------- a new version ----------
+/** One line over the list; closed until the version after this one. */
+async function news() {
+  const r = await call("update_notice").catch(() => null), box = $("#news");
+  box.hidden = !r;
+  if (!r) return;
+  const how = h("ol", { class: "steps", hidden: true }, updateSteps().map(([say, ...more], i) => h("li", {}, h("span", { class: "no", "aria-hidden": "true" }, String(i + 1)), h("div", { class: "do" }, h("span", {}, say), more))));
+  const b = btn("blue tint", "down", "How to update", () => { how.hidden = !how.hidden; b.setAttribute("aria-expanded", String(!how.hidden)); }, { "aria-expanded": "false" });
+  box.replaceChildren(h("div", { class: "top" }, icon("spark"), h("b", { class: "grow cut" }, `Version ${r.version} is out`), btn("", "open", "What's new", () => act("open_release")), b,
+    btn("", "x", "", () => { box.hidden = true; act("close_update_notice"); }, { "aria-label": "Close until the next version" })), how);
 }
 
 // ---------- events ----------
@@ -546,11 +602,13 @@ async function init() {
     else if (e.type === "settings") settings = e.settings;
   });
   on("wake", reload);
+  on("update", news);
   on("show-job", showJob);
   settings = await initTheme();
   await loadNets();
   setFilter("all");
   await reload();
+  news();
   const id = await call("take_pending_show");
   if (id) showJob(id);
 }

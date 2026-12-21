@@ -152,6 +152,7 @@ public final class DownloadManager: ObservableObject {
                 && $0.video?.clipStart == o.video?.clipStart && $0.video?.clipEnd == o.video?.clipEnd
                 && $0.video?.clips == o.video?.clips
                 && ($0.video?.audioFormat != nil) == (o.video?.audioFormat != nil)
+                && $0.video?.audioLanguage == o.video?.audioLanguage
         }) {
             throw DuplicateError(existing: dup)
         }
@@ -223,6 +224,7 @@ public final class DownloadManager: ObservableObject {
             j.totalBytes = info?.size
             j.resumable = info?.resumable
             j.etag = info?.etag
+            j.lastModified = info?.lastModified
             if let n = name {
                 j.filename = s.duplicateAction == "overwrite" ? n : FileNames.unique(in: folder, name: n)
             }
@@ -476,8 +478,7 @@ public final class DownloadManager: ObservableObject {
             if let at = j.scheduledAt, at <= now { update(j.id) { $0.status = .queued; $0.scheduledAt = nil } }
         }
         if settings.schedule.allows(now) {
-            let queued = jobs.filter { $0.status == .queued }
-                .sorted { ($0.priority, $1.createdAt) > ($1.priority, $0.createdAt) }
+            let queued = QueueOrder.waiting(jobs)
             var slots = max(1, settings.maxConcurrentDownloads) - activeCount
             for j in queued where slots > 0 {
                 start(j.id)
@@ -554,8 +555,7 @@ public final class DownloadManager: ObservableObject {
                 if hdr["User-Agent"] == nil { hdr["User-Agent"] = p.userAgent }
                 var segments = j.segments
                 // The file changed on the server: start over.
-                if let old = j.totalBytes, let new = p.size, old != new { segments = nil }
-                if let oldTag = j.etag, let newTag = p.etag, oldTag != newTag { segments = nil }
+                if SameFile.changed(size: (j.totalBytes, p.size), tag: (j.etag, p.etag), date: (j.lastModified, p.lastModified)) { segments = nil }
                 // A Metalink's own file name replaces the ".meta4" name picked up when the link was added.
                 if suggestedName != nil, let f = j.filename, Metalink.looksLikeMetalink(URL(fileURLWithPath: f)) { j.filename = nil }
                 var name = j.filename ?? suggestedName ?? p.filename ?? "download"
@@ -568,6 +568,7 @@ public final class DownloadManager: ObservableObject {
                     $0.totalBytes = p.size
                     $0.resumable = p.resumable
                     $0.etag = p.etag
+                    $0.lastModified = p.lastModified
                     $0.detail = nil
                     $0.status = .downloading
                     $0.category = SettingsStore.shared.current.category(forFilename: name, kind: .file)?.name ?? $0.category

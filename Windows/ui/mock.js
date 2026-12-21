@@ -41,6 +41,8 @@
   const day = 86400000;
   [[6, 0.02], [7, 0.1], [8, 1.1], [9, 1.2]].forEach(([i, d]) => { jobs[i].finished_at = jobs[i].created_at = Date.now() - d * day; });
   jobs[4].created_at = Date.now() - 30000;
+  jobs.push(J({ url: "https://download.kde.org/krita-5.3.0-setup.exe", status: "queued", title: "krita-5.3.0-setup.exe", total: 180 * MB, created_at: Date.now() - 20000 }), J({ url: "https://files.example.com/dataset.zip?token=1", status: "queued", title: "dataset.zip", total: 2.4 * 1024 * MB, created_at: Date.now() - 10000 }));
+  Object.assign(jobs.find((j) => j.title === "gone.zip"), { downloaded: 88 * MB, total: 341 * MB, error: "The server answered 403 Forbidden", request: { referrer: "https://example.com/downloads" } });
   if (/[?&]empty=1/.test(location.search)) jobs.length = 0;
   if (/[?&]idle=1/.test(location.search)) jobs.splice(0, 6);
   const copied = /[?&]empty=1/.test(location.search) ? [] : ["https://archive.org/details/night_of_the_living_dead", "https://www.youtube.com/watch?v=aqz-KE-bpKQ"];
@@ -64,7 +66,7 @@
   }, 1000);
 
   const defaults = { download_folder: "C:\\Users\\Sam\\Downloads", auto_folders: true, max_active: 3, connections: 8, speed_limit_kbps: 0, disabled_networks: [], use_all_networks: true,
-    close_to_tray: true, start_at_login: true, start_minimized: false, notifications: true, clipboard_watch: true, island: true, hotkey: "Ctrl+Alt+D",
+    close_to_tray: true, start_at_login: true, start_minimized: false, check_updates: true, notifications: true, clipboard_watch: true, island: true, hotkey: "Ctrl+Alt+D",
     quality: "best", container: "mp4", precise_cut: true, audio_format: "mp3", auto_update_ytdlp: true, seed_after: false, theme: "system" };
   const forced = window.__MD_MOCK_THEME || (location.search.match(/[?&]theme=(\w+)/) || [])[1];
   const load = () => { try { return { ...defaults, ...JSON.parse(localStorage.getItem("md-mock-settings") || "{}"), ...(forced ? { theme: forced } : {}) }; } catch { return { ...defaults }; } };
@@ -89,7 +91,9 @@
       if (k === "video") {
         const list = /list=|playlist/.test(url);
         return { url, kind: "video", title: list ? "Blender Open Movies (playlist)" : "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film", site: siteOf(url),
-          duration: 634, heights: [2160, 1440, 1080, 720, 480, 360], is_playlist: list, playlist_count: list ? 14 : null, is_live: false };
+          duration: 634, heights: [2160, 1440, 1080, 720, 480, 360], is_playlist: list,
+          audio_languages: list ? [] : [{ code: "en", original: true }, { code: "es-419", original: false }, { code: "hi", original: false }, { code: "ta", original: false }],
+          sizes: list ? [] : [{ height: 2160, any: 3300 * MB, mp4: 3300 * MB }, { height: 1080, any: 520 * MB, mp4: 410 * MB }, { height: 720, any: 210 * MB, mp4: 190 * MB }], audio_size: 10 * MB, playlist_count: list ? 14 : null, is_live: false };
       }
       if (k === "torrent") return { url, kind: "torrent", title: "debian-12.8.0-amd64-netinst.iso", site: "magnet", filesize: 631 * MB, heights: [] };
       return { url, kind: "file", title: url.split("/").pop(), filename: url.split("/").pop(), site: siteOf(url), filesize: 341 * MB, heights: [] };
@@ -118,7 +122,21 @@
       return settings;
     },
     update_ytdlp: async () => { await wait(1200); return "yt-dlp 2026.11.20 is up to date"; },
-    app_info: () => ({ name: "Master Downloader", version: "3.1.0", data_dir: "C:\\Users\\Sam\\AppData\\Roaming\\Master Downloader", api_port: 47913, extension_dir: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\extension", ytdlp: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\bin\\yt-dlp.exe", ffmpeg: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\bin\\ffmpeg.exe", os: "windows" }),
+    app_info: () => ({ name: "Master Downloader", version: "3.2.0", data_dir: "C:\\Users\\Sam\\AppData\\Roaming\\Master Downloader", api_port: 47913, extension_dir: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\extension", ytdlp: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\bin\\yt-dlp.exe", ffmpeg: "C:\\Users\\Sam\\AppData\\Local\\Master Downloader\\bin\\ffmpeg.exe", os: "windows" }),
+    refresh_link: async ({ id, url }) => {
+      await wait(900);
+      if (/other/.test(url)) throw "This is a different file: 12.0 MB instead of 341.0 MB. Your download was left as it was. To get this file too, add the link as a new download.";
+      const j = find(id); upd(j, { url, status: "queued", error: null }); return j;
+    },
+    move_in_queue: ({ ids, to }) => {
+      const q = jobs.filter((j) => j.status === "queued").sort((a, b) => (a.queue_order ?? a.created_at) - (b.queue_order ?? b.created_at)), i = q.findIndex((j) => j.id === ids[0]), start = q[0].queue_order ?? q[0].created_at;
+      const [j] = q.splice(i, 1); q.splice(to === "next" ? 0 : to === "up" ? i - 1 : i + 1, 0, j);
+      q.forEach((x, n) => upd(x, { queue_order: start + n * 0.01 }));
+    },
+    disk_free: () => (/[?&]full=1/.test(location.search) ? 150 * MB : 214 * 1024 * MB),
+    check_update: async () => { await wait(600); return /[?&]new=1/.test(location.search) ? { version: "3.3.0", page: "" } : null; },
+    update_notice: () => (/[?&]new=1/.test(location.search) ? { version: "3.3.0", page: "" } : null),
+    update_known: () => null, close_update_notice: () => {}, open_release: () => {}, open_referrer: () => {},
     select_files: ({ id, indexes }) => { const j = find(id); if (j) j.torrent = { ...j.torrent, files: j.torrent.files.map((f) => ({ ...f, selected: indexes.includes(f.index) })) }; },
     copied_links: () => [...copied],
     clear_copied_links: () => { copied.length = 0; },

@@ -1,6 +1,6 @@
 // Settings window: a list of words on the left, rows on the right, search over everything. Saved on each change.
 "use strict";
-let s = null, info = null, nets = [], page = "general", query = "";
+let s = null, info = null, nets = [], newer = null, page = "general", query = "";
 
 async function save(patch) {
   const before = s;
@@ -181,10 +181,18 @@ const PAGES = [
   ]],
   ["look", "Look", () => [row("Theme", "Windows follows the light or dark setting of your computer", choice("Theme", [["system", "Windows"], ["light", "Light"], ["dark", "Dark"]], s.theme, (v) => { applyTheme(v); save({ theme: v }); }), "dark light mode appearance")]],
   ["about", "About", () => [
-    row(`Master Downloader ${info?.version || ""}`, "Files, videos from 1000+ sites, playlists and torrents", null, "version"),
+    row(`Master Downloader ${info?.version || ""}`, newer ? `Version ${newer.version} is out` : "Files, videos from 1000+ sites, playlists and torrents", softBtn("Check for a new version", async (e) => {
+      const b = e.target, note = $("small", b.closest(".r"));
+      b.disabled = true; note.className = ""; note.textContent = "Looking";
+      try { newer = await call("check_update"); if (newer) { draw(); return; } note.textContent = "This is the newest version."; }
+      catch (err) { note.className = "bad"; note.textContent = String(err); }
+      b.disabled = false;
+    }), "version update upgrade release"),
+    newer && help(`Update to ${newer.version}`, updateSteps(), "update upgrade"),
+    sw("check_updates", "Tell me about new versions", "Asks GitHub when the app starts, and then once a day. Nothing is installed by itself", "update upgrade release"),
     row("Data folder", info?.data_dir, softBtn("Open", () => act("open_data_dir")), "settings file"),
     row("ffmpeg", info?.ffmpeg || "Not here yet. It is downloaded the first time the app starts, or with your first video.", null, "tools"),
-  ]],
+  ].filter(Boolean)],
 ];
 
 function comboOf(e) {
@@ -229,6 +237,7 @@ async function refresh() {
 }
 async function init() {
   s = await initTheme();
+  newer = await call("update_known");
   $("#nav").append(...PAGES.map(([id, title]) => h("button", { type: "button", "data-p": id, onclick: () => go(id) }, title)));
   await refresh();
   go(location.hash.slice(1) || page);

@@ -15,6 +15,8 @@ final class AddItem: ObservableObject, Identifiable {
     @Published var quality: String
     @Published var container: String
     @Published var audioFormat: String
+    /// "" = the original sound.
+    @Published var audioLanguage = ""
     @Published var subtitles: Bool
     @Published var filename = ""
     @Published var checksum = ""
@@ -63,6 +65,17 @@ final class AddItem: ObservableObject, Identifiable {
         entries = Set(i.entries.map(\.index))
         files = (i.torrentFiles ?? []).map { _ in true }
         if let q = i.qualities.first, let want = Int(quality), q < want { quality = "best" }
+    }
+
+    /// Bytes this will take, as far as the site tells.
+    var need: Int64 {
+        guard let info else { return 0 }
+        switch info.kind {
+        case .torrent where !files.isEmpty: return zip(info.torrentFiles ?? [], files).reduce(0) { $0 + ($1.1 ? $1.0.size : 0) }
+        case .media: return info.isLive ? 0 : AddFormats.size(info.formats, quality: quality, container: container, audioOnly: audioOnly) ?? 0
+        case .playlist: return 0
+        default: return info.size ?? 0
+        }
     }
 
     var name: String { info?.title ?? info?.filename ?? url }
@@ -190,6 +203,8 @@ struct AddSheet: View {
     @StateObject private var model: AddModel
     @State private var text = ""
     @State private var folder = ""
+    /// Free bytes in the chosen folder; nil until it is known.
+    @State private var free: Int64?
     @State private var startMode = 0          // 0 now, 1 paused, 2 schedule
     @State private var scheduleAt = Calendar.current.date(bySettingHour: 2, minute: 0, second: 0, of: Date().addingTimeInterval(86_400)) ?? Date()
     @State private var busy = false
@@ -244,6 +259,10 @@ struct AddSheet: View {
             guard text.isEmpty else { return }
             text = initial
             if initial.isEmpty { editing = true } else { model.read(initial) }
+        }
+        .task(id: folder) {
+            let f = folder.isEmpty ? SettingsStore.shared.current.downloadFolder : folder
+            free = await Task.detached { DiskSpace.free(at: f) }.value        // a sleeping disk may take a moment
         }
         .onChange(of: model.waiting) { _, n in if n == 0, !busy { finish() } }
         .onDisappear { readTask?.cancel(); model.close() }
@@ -403,6 +422,12 @@ struct AddSheet: View {
                     Text("The app has to be running at that time.").font(Type.small).foregroundStyle(Ink.dim)
                 }
             }
+            if let free {
+                let need = model.ready.reduce(Int64(0)) { $0 + $1.need }
+                Text(need > free ? "Not enough space there: this needs about \(Format.bytes(need)) and \(Format.bytes(free)) is free. Choose another folder or free up some space."
+                     : "\(Format.bytes(free)) free there" + (need > 0 ? ", this needs about \(Format.bytes(need))" : ""))
+                    .font(need > free ? Type.body : Type.small).foregroundStyle(need > free ? Ink.bad : Ink.dim).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 12) {
                 Menu {
                     Button(autoFolder.menu) { folder = "" }
@@ -463,6 +488,7 @@ struct AddSheet: View {
             if let mins = Double(item.liveMinutes.trimmingCharacters(in: .whitespaces)), mins > 0 { v.liveMaxSeconds = mins * 60 }
         }
         if item.audioOnly { v.audioFormat = item.audioFormat; o.kind = .audio }
+        if !item.audioLanguage.isEmpty { v.audioLanguage = item.audioLanguage }
         o.video = v
         if info.kind == .file, !item.filename.isEmpty, item.filename != info.filename { o.filename = FileNames.sanitize(item.filename) }
         let sum = item.checksum.trimmingCharacters(in: .whitespaces)
@@ -625,6 +651,10 @@ struct AddRow: View {
             } else {
                 AddChoice(selection: $item.quality, options: AddFormats.qualities(info.qualities, selected: item.quality), limit: 5)
             }
+        }
+        let spoken = AudioLanguage.list(info.formats)
+        if spoken.count > 1 {
+            AddLine(label: "Sound in") { Pick(label: "Sound in", selection: $item.audioLanguage, options: AddFormats.languages(spoken)) }
         }
         if info.kind == .playlist {
             AddPlaylistList(entries: info.entries, selected: $item.entries)

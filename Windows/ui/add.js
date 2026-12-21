@@ -13,7 +13,7 @@ function batchCount(u) {
   const m = u.match(BATCH);
   return m && +m[2] >= +m[1] ? +m[2] - +m[1] + 1 : 0;
 }
-const newOpts = () => ({ quality: settings?.quality || "best", audio: false, format: settings?.audio_format || "mp3", clips: [], precise: settings?.precise_cut ?? true, items: "" });
+const newOpts = () => ({ quality: settings?.quality || "best", audio: false, format: settings?.audio_format || "mp3", clips: [], precise: settings?.precise_cut ?? true, items: "", language: "" });
 const isMedia = (info) => info?.kind === "video" || info?.kind === "audio";
 /** Clip or Audio only was chosen: it must never turn into a plain download without a word. */
 const wants = (it) => it.opts.audio || it.opts.clips.length > 0;
@@ -51,6 +51,7 @@ function sync() {
     if (cards.children[i] !== it.el) cards.insertBefore(it.el, cards.children[i] || null);
   });
   asked.clear();
+  space();
   const n = [...items.values()].filter((it) => ok(it.url)).reduce((a, it) => a + (batchCount(it.url) || 1), 0);
   $("#go").disabled = !n || going;
   $("#go").textContent = going ? "Checking the link" : n > 1 ? `Download ${n}` : "Download";
@@ -65,6 +66,7 @@ async function probe(it) {
 }
 
 function render(it) {
+  space();
   const { url, info, opts } = it, n = batchCount(url);
   const kind = opts.audio ? "audio" : info?.kind || (isTorrent(url) ? "torrent" : null);
   const note = !ok(url) ? null : n ? `${n} files, numbered ${url.match(BATCH)[1]} to ${url.match(BATCH)[2]}` : it.loading ? "Checking the link" : [
@@ -87,7 +89,7 @@ function videoOpts(it) {
   if (opts.audio) row.append(choice("Audio format", AUDIO.map((a) => [a, a.toUpperCase()]), opts.format, (v) => (opts.format = v)));
   else {
     const hs = [...new Set(isMedia(info) ? info.heights || [] : [2160, 1440, 1080, 720, 480, 360])].sort((a, b) => b - a);
-    const q = h("select", { class: "field", "aria-label": "Quality", onchange: (e) => (opts.quality = e.target.value) }, new Option("Best quality", "best"), hs.map((x) => new Option(x >= 2160 ? `${x}p (4K)` : x >= 1440 ? `${x}p (2K)` : `${x}p`, String(x))));
+    const q = h("select", { class: "field", "aria-label": "Quality", onchange: (e) => { opts.quality = e.target.value; space(); } }, new Option("Best quality", "best"), hs.map((x) => new Option(x >= 2160 ? `${x}p (4K)` : x >= 1440 ? `${x}p (2K)` : `${x}p`, String(x))));
     q.value = opts.quality;
     if (q.selectedIndex < 0) {
       // the usual quality is not offered: the next one below it, as the engine does
@@ -96,6 +98,13 @@ function videoOpts(it) {
     }
     row.append(q);
   }
+  const langs = info.audio_languages || [];
+  if (langs.length > 1) {
+    const l = h("select", { class: "field", "aria-label": "Sound in", title: "Sound in", onchange: (e) => (opts.language = e.target.value) },
+      !langs.some((x) => x.original) && new Option("Usual sound", ""), langs.map((x) => new Option(langName(x.code) + (x.original ? " (original)" : ""), x.original ? "" : x.code)));
+    l.value = opts.language;
+    row.append(l);
+  }
   if (info.is_playlist) row.append(h("input", { class: "field items", "aria-label": "Which videos of the playlist", placeholder: `All ${info.playlist_count || ""} videos, or 1-5,8`.replace("  ", " "), value: opts.items, oninput: (e) => (opts.items = e.target.value.replace(/\s/g, "")) }));
   else if (!info.is_live && !opts.clips.length) row.append(word("Only a part of it", () => addClip(it)));
   out.push(row);
@@ -103,7 +112,7 @@ function videoOpts(it) {
     const box = h("div", { class: "clips" });
     opts.clips.forEach((cl, i) => {
       const bad = h("span", { class: "bad", role: "status" }), check = () => (bad.textContent = clipError(cl, info));
-      const field = (k, label, hint) => h("input", { class: "field", "aria-label": `Clip ${i + 1} ${label}`, placeholder: hint, value: cl[k], oninput: (e) => { cl[k] = e.target.value; check(); } });
+      const field = (k, label, hint) => h("input", { class: "field", "aria-label": `Clip ${i + 1} ${label}`, placeholder: hint, value: cl[k], oninput: (e) => { cl[k] = e.target.value; check(); space(); } });
       box.append(h("div", { class: "clip" }, h("b", {}, `Clip ${i + 1}`), field("start", "start", "0:00"), h("span", { class: "dim" }, "to"), field("end", "end", info.duration ? fmtTime(info.duration) : "the end"),
         word("Remove", () => { opts.clips.splice(i, 1); render(it); }, "dim", { "aria-label": `Remove clip ${i + 1}` }), bad));
       check();
@@ -128,6 +137,27 @@ function clipError(c, info) {
   if (info?.duration && ((b ?? 0) > info.duration + 1 || (a ?? 0) >= info.duration)) return "That is past the end of the video";
   return "";
 }
+const names = new Intl.DisplayNames(["en"], { type: "language" });
+function langName(code) { try { return names.of(code) || code; } catch { return code; } }
+
+// ---------- room on the disk ----------
+let free = null;
+async function lookFree() { const f = folder; const n = await call("disk_free", { folder: f }).catch(() => null); if (f === folder) { free = n; space(); } }
+/** Bytes a link will take, as far as the site tells. */
+function needOf(it) {
+  const i = it.info, o = it.opts;
+  if (!i || i.is_live || i.is_playlist || clipsOf(it).length) return 0;
+  if (!isMedia(i)) return i.filesize || 0;
+  if (o.audio) return i.audio_size || 0;
+  const all = i.sizes || [], s = all.find((x) => o.quality === "best" || x.height <= +o.quality) || all.at(-1);
+  return s ? (settings?.container === "mp4" ? s.mp4 : s.any) : 0;
+}
+function space() {
+  const el = $("#space"), need = [...items.values()].filter((it) => ok(it.url)).reduce((a, it) => a + needOf(it), 0), short = free != null && need > free;
+  el.hidden = free == null;
+  el.className = short ? "small bad" : "small dim";
+  el.textContent = short ? `Not enough space there: this needs about ${fmtBytes(need)} and ${fmtBytes(free)} is free. Choose another folder or free up some space.` : `${fmtBytes(free)} free there${need ? `, this needs about ${fmtBytes(need)}` : ""}`;
+}
 function removeLine(url) {
   $("#links").value = lines().filter((l) => l !== url).join("\n");
   sync();
@@ -139,6 +169,7 @@ function requestFor(it) {
   const req = { urls: [it.url], start: startNow, folder, ...extras(it) }, { info, opts } = it;
   if (opts.audio) { req.audio_format = opts.format; req.kind = "audio"; }
   else { req.quality = opts.quality; req.kind = "video"; }
+  if (opts.language) req.audio_language = opts.language;
   const clips = clipsOf(it);
   if (clips.length) { req.clips = clips; req.precise_cut = opts.precise; }
   if (info?.is_playlist) req.playlist_items = opts.items || "1-" + (info.playlist_count || 9999);
@@ -195,6 +226,7 @@ function showFolder() {
   $("#folder").textContent = folder || (settings?.auto_folders ? `${base}, sorted by type` : base);
   $("#folder").title = folder || (settings?.auto_folders ? "Videos, Music, Torrents, Software, Archives, Documents, Images and Other get their own folder" : base);
   $("#auto").hidden = !folder;
+  lookFree();
 }
 function prefill(p) {
   if (!p) return;

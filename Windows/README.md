@@ -9,6 +9,10 @@ Downloads files, videos from 1000+ sites, clips, playlists and torrents. It can 
 - **Add a download:** paste a link in the box at the bottom and press Enter. **Add** lets you choose quality, audio only, clips, playlist videos and the folder first. You can also drop links and `.torrent` files on the window.
 - **See more:** click a download to open it in place: the speed of each network, the files of a torrent, and everything you can do with it. Right-click shows the same actions.
 - **Find and filter:** type in the same box to search. **Show** filters by state or kind.
+- **A link that ran out:** press **New link** on the failed download and paste a fresh one. If it is the same file, the download carries on from where it stopped.
+- **Order:** open or right-click a waiting download to start it next, or to move it up or down.
+- **Sound language and free space:** **Add** shows both. The language appears when a video has more than one.
+- **New versions:** the app tells you when one is out. It looks on GitHub when it starts and once a day. Settings, About turns this off.
 - **Copied links:** copy a link in any app and a small card appears at the bottom right of the screen. It goes away by itself and never takes the focus.
 - **Tray:** click the tray icon for a panel with what is running, what just finished and the links you copied. Right-click it for the menu. Closing the window keeps downloads going.
 - **Shortcut:** `Ctrl+Alt+D` in any app adds a link. Pressed twice quickly, it opens the tray panel.

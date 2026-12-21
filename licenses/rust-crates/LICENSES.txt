@@ -6891,7 +6891,7 @@ Copyright 2021 Igor Katson. Licensed under the Apache License, Version 2.0. The 
 | `src/stream_connect.rs` | Adds a hook that lets the app open outgoing peer connections itself, so each one can use a chosen network. Marked "Master Downloader patch". |
 | `src/lib.rs` | Exports the hook: `TcpConnectFuture`, `TcpConnectGuard`, `TcpConnectHook`, `set_tcp_connect_hook`. |
 
-`LICENSE` and this file were added. Everything else is as published. The changes are under the same licence.
+`LICENSE` and this file were added. The web interface (`webui/`), which this app does not use, was removed. Everything else is as published. The changes are under the same licence.
 
 ====================================================================================================
 librqbit-dualstack-sockets 0.7.0

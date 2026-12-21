@@ -26,6 +26,52 @@ fn resume(id: String) { manager().resume(&id) }
 fn retry(id: String) { manager().retry(&id) }
 #[tauri::command]
 fn remove(id: String, delete_files: bool) { manager().remove(&id, delete_files) }
+#[tauri::command]
+async fn refresh_link(id: String, url: String) -> Result<Job, String> {
+    let m = manager();
+    m.refresh_link(&id, &url).await
+}
+/// to: "up" | "down" | "next"
+#[tauri::command]
+fn move_in_queue(ids: Vec<String>, to: String) -> Result<(), String> {
+    manager().move_in_queue(&ids, to.parse()?);
+    Ok(())
+}
+/// Free bytes where new downloads go, or in the given folder.
+#[tauri::command]
+async fn disk_free(folder: Option<String>) -> Option<u64> {
+    let f = folder.filter(|f| !f.is_empty()).unwrap_or_else(|| manager().settings().download_folder);
+    tauri::async_runtime::spawn_blocking(move || crate::engine::disk::free(&f)).await.ok().flatten()
+}
+/// The web page a download came from.
+#[tauri::command]
+fn open_referrer(id: String) -> Result<(), String> {
+    let page = manager().job(&id).and_then(|j| j.request.referrer).filter(|r| r.starts_with("https://") || r.starts_with("http://")).ok_or("The page is not known")?;
+    tauri_plugin_opener::open_url(page, None::<&str>).map_err(|e| e.to_string())
+}
+
+// ---------- new version ----------
+
+/// Looks now. None = this is the newest.
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Option<Release>, String> { look_for_update(&app, true).await }
+/// The new version to tell about, unless its notice was closed.
+#[tauri::command]
+fn update_notice() -> Option<Release> { newer_release().filter(|r| flag_get("update_seen").as_str() != Some(&r.version)) }
+#[tauri::command]
+fn update_known() -> Option<Release> { newer_release() }
+#[tauri::command]
+fn close_update_notice() {
+    if let Some(r) = newer_release() {
+        flag_set("update_seen", json!(r.version));
+    }
+}
+#[tauri::command]
+fn open_release() -> Result<(), String> {
+    let r = newer_release().ok_or("This is the newest version")?;
+    tauri_plugin_opener::open_url(r.page, None::<&str>).map_err(|e| e.to_string())
+}
+
 /// Like remove(): a torrent that leaves the list stops sharing.
 #[tauri::command]
 async fn clear_finished(completed: bool, failed: bool) -> Vec<Job> {
@@ -260,6 +306,7 @@ async fn card_action(app: AppHandle, action: String, url: String) -> Result<Stri
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         jobs, job, add, probe, pause, resume, retry, remove, clear_finished, select_files, restore, pause_all, resume_all,
+        refresh_link, move_in_queue, disk_free, open_referrer, check_update, update_notice, update_known, close_update_notice, open_release,
         networks, get_settings, set_settings, update_ytdlp,
         open_path, reveal_path, copy_text, clipboard_links, pick_folder, app_info, open_data_dir,
         open_extension_dir, copy_api_token, save_torrent,

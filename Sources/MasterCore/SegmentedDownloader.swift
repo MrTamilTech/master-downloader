@@ -198,7 +198,6 @@ public final class SegmentedDownloader: @unchecked Sendable {
     private func openFile() throws {
         let dir = (finalPath as NSString).deletingLastPathComponent
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        let fresh = !FileManager.default.fileExists(atPath: partPath)
         fd = Darwin.open(partPath, O_RDWR | O_CREAT, 0o644)
         guard fd >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSLocalizedDescriptionKey: "Can't create \(partPath)"]) }
         if let total, total > 0 {
@@ -210,7 +209,7 @@ public final class SegmentedDownloader: @unchecked Sendable {
                         "Not enough disk space: needs \(Format.bytes(need)), \(Format.bytes(free)) free"])
                 }
             }
-            if fresh || !resumable { ftruncate(fd, off_t(resumable ? total : 0)) }
+            ftruncate(fd, off_t(resumable ? total : 0))
         } else {
             ftruncate(fd, 0)
         }

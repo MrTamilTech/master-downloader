@@ -105,7 +105,8 @@ public final class VideoEngine: @unchecked Sendable {
             let size = (f["filesize"] as? Int64) ?? (f["filesize"] as? Int).map(Int64.init)
                 ?? (f["filesize_approx"] as? Int64) ?? (f["filesize_approx"] as? Int).map(Int64.init)
             let mf = MediaFormat(id: id, ext: f["ext"] as? String ?? "", height: h, fps: f["fps"] as? Double,
-                                 vcodec: vc, acodec: ac, size: size, note: note)
+                                 vcodec: vc, acodec: ac, size: size, note: note,
+                                 language: f["language"] as? String, languagePreference: f["language_preference"] as? Int)
             list.append(mf)
             if mf.hasVideo, let h, h > 0 { heights.insert(h) }
             // Preview: something AVPlayer can open directly, small, with sound.
@@ -203,6 +204,9 @@ public final class VideoEngine: @unchecked Sendable {
         }
         var base = template
         if base.hasSuffix(".%(ext)s") { base.removeLast(".%(ext)s".count) }
+        // The same video with another sound is another file, so the name says which one it is.
+        let lang = AudioLanguage.safe(o.audioLanguage)
+        if let lang, (filename ?? "").isEmpty { base += " (\(lang))"; template = base + ".%(ext)s" }
         let clips = o.allClips.filter { $0.end == nil || $0.end! > $0.start }
         let live = o.isLive == true
         let splitChapters = (o.splitChapters ?? s.splitByChapters) && clips.isEmpty && o.audioFormat == nil && !live
@@ -218,11 +222,11 @@ public final class VideoEngine: @unchecked Sendable {
         if !px.isEmpty { a += ["--proxy", px] }
 
         if let audio = o.audioFormat {
-            a += ["-f", "ba/b", "-x", "--audio-format", audio, "--audio-quality", "0"]
+            a += ["-f", lang.map { "ba[language=\($0)]/b[language=\($0)]/ba/b" } ?? "ba/b", "-x", "--audio-format", audio, "--audio-quality", "0"]
         } else if let fid = o.formatID {
             a += ["-f", fid]
         } else {
-            a += ["-f", "bv*+ba/b"]
+            a += ["-f", lang.map { "bv+ba[language=\($0)]/b[language=\($0)]/bv*+ba/b" } ?? "bv*+ba/b"]
             var sort: [String] = []
             if o.quality != "best", let h = Int(o.quality) { sort.append("res:\(h)") } else { sort.append("res") }
             sort.append("fps")

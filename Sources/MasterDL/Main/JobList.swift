@@ -16,7 +16,7 @@ struct JobGroups: Identifiable {
         if !now.isEmpty {
             now.sort { a, b in
                 let x = rank(a.status), y = rank(b.status)
-                return x != y ? x < y : a.priority != b.priority ? a.priority > b.priority : a.createdAt < b.createdAt
+                return x != y ? x < y : QueueOrder.before(a, b)
             }
             out.append(JobGroups(title: "Now", note: nowNote(now), jobs: now))
         }

@@ -66,7 +66,7 @@ final class WindowFeed: ObservableObject {
     private func changedShape() -> Bool {
         let m = DownloadManager.shared, new = m.jobs
         if new.count != jobs.count || m.networks != networks || SettingsStore.shared.current.globalSpeedLimit != limit { return true }
-        for (a, b) in zip(new, jobs) where a.id != b.id || a.status != b.status || a.priority != b.priority
+        for (a, b) in zip(new, jobs) where a.id != b.id || a.status != b.status || a.priority != b.priority || a.queueOrder != b.queueOrder
             || a.sequential != b.sequential || a.speedLimit != b.speedLimit || a.title != b.title { return true }
         return false
     }

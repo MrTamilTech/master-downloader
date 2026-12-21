@@ -55,6 +55,8 @@ public struct VideoOptions: Codable, Hashable, Sendable {
     public var formatID: String?
     /// Playlist: "1,3,5-7"; nil = the single video.
     public var playlistItems: String?
+    /// Which sound to take when a video has several languages, as yt-dlp names it ("en", "hi", "es-419"). nil = the original.
+    public var audioLanguage: String?
     public var liveFromStart: Bool = false
 
     // ===== video =====
@@ -200,6 +202,8 @@ public struct Job: Codable, Identifiable, Sendable {
     // queue
     public var scheduledAt: Date?
     public var priority: Int = 0
+    /// Place in the waiting line once someone moved it (nil = when it was added).
+    public var queueOrder: Double?
     public var speedLimit: Int64?
     public var retries: Int = 0
 
@@ -266,6 +270,7 @@ public struct LinkInfo: Codable, Sendable {
     public var torrentFiles: [TorrentFileEntry]?
     public var infoHash: String?
     public var etag: String?
+    public var lastModified: String?
 
     public init(kind: Kind, url: String) {
         self.kind = kind
@@ -282,6 +287,9 @@ public struct MediaFormat: Codable, Hashable, Sendable, Identifiable {
     public var acodec: String?
     public var size: Int64?
     public var note: String?
+    public var language: String?
+    /// yt-dlp's language_preference: above 0 for the original sound.
+    public var languagePreference: Int?
     public var hasVideo: Bool { (vcodec ?? "none") != "none" }
     public var hasAudio: Bool { (acodec ?? "none") != "none" }
 }

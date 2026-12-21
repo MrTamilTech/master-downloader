@@ -6,7 +6,7 @@ pub mod commands;
 pub mod push;
 pub mod surfaces;
 
-use crate::engine::manager;
+use crate::engine::{manager, update::Release};
 use crate::model::*;
 use parking_lot::Mutex;
 use serde_json::{json, Value};
@@ -619,6 +619,34 @@ fn spawn_ytdlp_check(s: &Settings) {
     });
 }
 
+static NEWER: Mutex<Option<Release>> = Mutex::new(None);
+fn newer_release() -> Option<Release> { NEWER.lock().clone() }
+
+/// Asks GitHub which version is the newest and tells the windows. `asked`: someone pressed the button, so the notice comes back.
+async fn look_for_update(app: &AppHandle, asked: bool) -> Result<Option<Release>, String> {
+    let r = crate::engine::update::latest().await?;
+    let new = crate::engine::update::is_newer(&r.version, VERSION).then_some(r);
+    *NEWER.lock() = new.clone();
+    if asked {
+        flag_set("update_seen", Value::Null);
+    }
+    let _ = app.emit("update", ());
+    Ok(new)
+}
+
+/// At the start and then once a day, unless it is turned off in Settings. A failure is not worth a word.
+fn spawn_update_check(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(10)).await; // the start belongs to the downloads
+        loop {
+            if manager().settings().check_updates {
+                let _ = look_for_update(&app, false).await;
+            }
+            tokio::time::sleep(Duration::from_secs(24 * 3600)).await;
+        }
+    });
+}
+
 /// A link was copied somewhere: remember it for the panel and offer it in the corner.
 fn on_copied_link(app: &AppHandle, url: String) {
     if let Some(p) = plat(app) {
@@ -755,6 +783,7 @@ pub fn run() {
             let h2 = handle.clone();
             clipboard::spawn_watcher(move |url| on_copied_link(&h2, url));
             spawn_ytdlp_check(&s);
+            spawn_update_check(app.handle().clone());
             spawn_ffmpeg_check();
             spawn_test_hook(handle);
             Ok(())

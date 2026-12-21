@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## 3.2.0
+
+- A link that ran out no longer means starting over: **Use a new link** checks that the new link leads to the same file, then carries on from where it stopped
+- The app tells you when a new version is out, with the steps to update. It never installs anything by itself, and you can turn the check off
+- Videos with sound in several languages: choose which one you want
+- Waiting downloads can be moved up, down, or to the front with **Start next**
+- The Add window shows how much space is free, and warns when a download will not fit
+- Resuming is safer: a file that changed on the server is noticed by its date too, not only by its size and tag
+- Command line, API and MCP: `link`, `move` and the sound language
+
 ## 3.1.0
 
 - New look on Mac and Windows: frosted glass, a colour for each kind of file, and progress bars that glow

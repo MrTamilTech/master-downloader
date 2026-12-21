@@ -65,6 +65,8 @@ struct ExpandedJob: View {
             if job.canPause { Button(job.status == .seeding ? "Stop sharing" : "Pause") { DownloadManager.shared.pause(job.id) }.buttonStyle(.glass(.amber)) }
             if job.canResume { Button(job.status == .scheduled ? "Start now" : "Resume") { DownloadManager.shared.resume(job.id) }.buttonStyle(.glow(.green)) }
             if job.status == .failed { Button("Try again") { DownloadManager.shared.retry(job.id) }.buttonStyle(.glow(.green)) }
+            if job.status != .queued, DownloadManager.canRefreshLink(job) { Button("Use a new link") { AppModel.shared.newLink = job }.buttonStyle(.glass(.blue)) }
+            queue
             if job.kind == .torrent, let v = Torrent.videoFiles(job).first { Button("Play now") { TorrentPlayer.play(job, file: v) }.buttonStyle(.glass(.pink)) }
             if !finished {
                 Menu(job.speedLimit.map { "Limit: \(Format.limit($0))" } ?? "Limit speed") {
@@ -79,6 +81,15 @@ struct ExpandedJob: View {
                 Button("Remove and move file to Trash…") { AppModel.shared.trash([job]) }
             } label: { Label("Remove", systemImage: "trash") }
             .menuStyle(.button).buttonStyle(.glow(.red)).menuIndicator(.hidden).fixedSize()
+        }
+    }
+
+    @ViewBuilder private var queue: some View {
+        if job.status == .queued {
+            let can = QueueOrder.moves([job.id], in: DownloadManager.shared.jobs), move = { DownloadManager.shared.moveInQueue([job.id], $0) }
+            if can.contains(.next) { Button("Start next") { move(.next) }.buttonStyle(.glass(.blue)) }
+            if can.contains(.up) { Button("Move up") { move(.up) }.buttonStyle(.glass()) }
+            if can.contains(.down) { Button("Move down") { move(.down) }.buttonStyle(.glass()) }
         }
     }
 

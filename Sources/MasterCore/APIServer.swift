@@ -4,7 +4,7 @@ import Network
 /// Local JSON API on 127.0.0.1 for the browser extension, the `masterdl` CLI and the MCP server (docs/API.md).
 public final class APIServer: @unchecked Sendable {
     public static let shared = APIServer()
-    public static let version = "3.1.0"
+    public static let version = "3.2.0"
 
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "masterdl.api", attributes: .concurrent)
@@ -209,6 +209,13 @@ public final class APIServer: @unchecked Sendable {
             case ("POST", "pause"): await m.pause(id)
             case ("POST", "resume"): await m.resume(id)
             case ("POST", "retry"): await m.retry(id)
+            case ("POST", "link"):
+                guard let url = r.json["url"] as? String, !url.isEmpty else { throw APIError("url required") }
+                try await m.refreshLink(id, to: url)
+            case ("POST", "move"):
+                guard let to = QueueMove(rawValue: r.json["to"] as? String ?? "") else { throw APIError("to must be up, down or next") }
+                guard await m.job(id)?.status == .queued else { throw APIError("Only downloads that wait in line can be moved") }
+                await m.moveInQueue([id], to)
             // ===== video =====
             case ("POST", "stop"):
                 guard await m.stopRecording(id) else { throw APIError("This download isn't a live recording in progress") }
@@ -277,6 +284,10 @@ public final class APIServer: @unchecked Sendable {
         v.sponsorBlock = j["sponsorblock"] as? Bool ?? s.sponsorBlock
         if let a = j["audio_format"] as? String, !a.isEmpty { v.audioFormat = a; if o.kind == nil { o.kind = .audio } }
         if o.kind == .audio && v.audioFormat == nil { v.audioFormat = s.defaultAudioFormat }
+        if let l = j["audio_language"] as? String, !l.isEmpty {
+            guard AudioLanguage.safe(l) != nil else { throw APIError("audio_language must be a language code such as en, hi or es-419") }
+            v.audioLanguage = l
+        }
         v.clipStart = Self.seconds(j["clip_start"])
         v.clipEnd = Self.seconds(j["clip_end"])
         // ===== video =====
@@ -340,6 +351,7 @@ public final class APIServer: @unchecked Sendable {
     static func encode(_ i: LinkInfo) -> [String: Any] {
         var d = ((try? JSONSerialization.jsonObject(with: encoder.encode(i))) as? [String: Any]) ?? [:]
         d.removeValue(forKey: "previewHeaders")
+        d["audioLanguages"] = AudioLanguage.list(i.formats).map { ["code": $0.code, "original": $0.original] as [String: Any] }
         if var f = d["formats"] as? [Any], f.count > 40 { f = Array(f.suffix(40)); d["formats"] = f }
         return d
     }
