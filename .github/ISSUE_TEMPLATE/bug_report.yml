@@ -1,0 +1,40 @@
+name: Something is broken
+description: A download fails, the app misbehaves, or something looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a security problem, stop here and use the **Security** tab instead.
+        If one video site stopped working, update yt-dlp first (Settings > Video and clips) and try again.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did you get? Include the exact error text.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: A link that shows the problem
+      description: Only a public one. Remove anything private, such as tokens in the address.
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Mac, Windows (beta), Browser extension]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version and system version
+      placeholder: "3.0.0 on macOS 27.2"
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Screenshots, or what `masterdl status <id>` prints. Check for private links and folder names first.

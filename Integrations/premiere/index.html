@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    /* Paper and ink come from Premiere's own theme; the only colour of ours is the marker. */
+    body { margin: 0; padding: 12px; font-size: 12px; color: var(--uxp-host-text-color); background-color: var(--uxp-host-background-color); }
+    label { display: block; margin: 12px 0 4px; font-weight: 600; }
+    input[type=text], input[type=password], select { width: 100%; box-sizing: border-box; }
+    .row { display: flex; flex-direction: row; }
+    .row > div { flex: 1; margin-right: 8px; }
+    .row > div:last-child { margin-right: 0; }
+    .check { display: flex; flex-direction: row; align-items: center; margin-top: 12px; }
+    .check input { margin-right: 6px; }
+    .check label { margin: 0; font-weight: 400; }
+    button { margin-top: 12px; width: 100%; border-radius: 4px; font-weight: 600; }
+    .dim { color: var(--uxp-host-text-color-secondary); }
+    .hidden { display: none; }
+
+    /* the marker runs over the line of text as the file arrives */
+    #track { position: relative; height: 28px; margin-top: 12px; overflow: hidden; border-radius: 4px; background-color: rgba(128, 128, 128, 0.2); }
+    #track.hidden { display: none; }
+    #bar { position: absolute; left: 0; top: 0; height: 28px; width: 0; overflow: hidden; background-color: #ffd93b; }
+    .pct { position: absolute; left: 8px; top: 6px; width: 200px; font-weight: 600; }
+    #bar .pct { color: #131416; }
+
+    #status { margin-top: 10px; min-height: 30px; }
+    .err { color: #e5484d; }
+    #setup, #connected { border-top: 1px solid var(--uxp-host-border-color); margin-top: 14px; padding-top: 12px; }
+    #setup p { margin: 4px 0 8px; }
+    .step { display: flex; flex-direction: row; margin-top: 10px; }
+    .step > div { flex: 1; }
+    .step > .n { flex: none; width: 18px; height: 18px; margin-right: 8px; border-radius: 3px; background-color: #ffd93b; color: #131416; font-weight: 600; text-align: center; line-height: 18px; }
+    .step input { margin-top: 6px; }
+    .step button { margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <label for="url">Link</label>
+  <input type="text" id="url" placeholder="Paste a video or file link">
+
+  <div class="row">
+    <div>
+      <label for="mode">Save</label>
+      <select id="mode">
+        <option value="video">Video</option>
+        <option value="audio">Sound only (WAV)</option>
+        <option value="clip">Clip (in and out)</option>
+      </select>
+    </div>
+    <div>
+      <label for="quality">Quality</label>
+      <select id="quality">
+        <option value="">Best</option>
+        <option value="2160">2160p</option>
+        <option value="1440">1440p</option>
+        <option value="1080">1080p</option>
+        <option value="720">720p</option>
+        <option value="480">480p</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row" id="clipRow">
+    <div><label for="inpoint">In</label><input type="text" id="inpoint" placeholder="1:20"></div>
+    <div><label for="outpoint">Out</label><input type="text" id="outpoint" placeholder="2:05"></div>
+  </div>
+
+  <div class="check"><input type="checkbox" id="insert"><label for="insert">Also insert at the playhead</label></div>
+
+  <button id="go">Download and import</button>
+  <div id="track" class="hidden"><div class="pct" id="pct"></div><div id="bar"><div class="pct" id="pctOver"></div></div></div>
+  <div id="status"></div>
+
+  <div id="connected" class="hidden">
+    <div class="dim">Token saved. This panel can talk to Master Downloader.</div>
+    <button id="changeToken">Change the token</button>
+  </div>
+
+  <div id="setup">
+    <label>Connect this panel, once</label>
+    <div class="step"><div class="n">1</div><div>Open Master Downloader. Go to Settings, then Phone and editors, and press Copy API token.</div></div>
+    <div class="step"><div class="n">2</div><div>Paste it here and press Save.
+      <input type="password" id="token" placeholder="Paste the token here">
+      <button id="saveToken">Save</button></div></div>
+    <p class="dim">Or pick the file it is kept in. In the file window press Cmd+Shift+G and paste this path:</p>
+    <input type="text" id="tokenPath" readonly value="~/Library/Application Support/Master Downloader/api.json">
+    <p class="dim">Click the path and press Cmd+C to copy it.</p>
+    <button id="pickToken">Choose api.json</button>
+    <div id="tokenState" class="dim"></div>
+  </div>
+  <script src="index.js"></script>
+</body>
+</html>

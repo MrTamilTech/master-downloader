@@ -1,0 +1,64 @@
+[package]
+name = "masterdl-win"
+version = "3.0.0"
+license = "MIT"
+edition = "2021"
+description = "Master Downloader for Windows"
+
+[lib]
+name = "masterdl_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+tokio = { version = "1", features = ["full"] }
+dirs = "5"
+uuid = { version = "1", features = ["v4"] }
+parking_lot = "0.12"
+once_cell = "1"
+# ---- engine worker deps (add more only here) ----
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "system-proxy", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+if-addrs = "0.13"
+trash = "5"
+percent-encoding = "2"
+# ---- end engine deps ----
+# ---- media worker deps (add more only here) ----
+# librqbit without its TLS feature (that one pulls aws-lc-sys, a C/cmake build). TLS comes from reqwest
+# rustls+ring via the shared reqwest line in the engine block; SHA-1 is the pure-Rust one.
+librqbit = { version = "9.1", default-features = false }
+librqbit-core = { version = "9.1", default-features = false, features = ["sha1-crypto-hash"] }
+librqbit-sha1-wrapper = { version = "9.1", default-features = false, features = ["sha1-crypto-hash"] }
+libc = "0.2"
+bytes = "1"
+# ---- end media deps ----
+# ---- platform worker deps (add more only here) ----
+# (a [target] table: keep this block last, right before [profile.release])
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Registry"] }
+# ---- end platform deps ----
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# librqbit 9.1 with one small patch: a hook for outgoing peer TCP connects, so torrents can bind each
+# peer socket to one network (multi-network torrents). See vendor/librqbit/src/stream_connect.rs ("Master Downloader patch").
+[patch.crates-io]
+librqbit = { path = "../vendor/librqbit" }

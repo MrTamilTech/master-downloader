@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Master Downloader</title>
+  <link rel="stylesheet" href="../lib/base.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="head">
+    <h1>Master Downloader</h1>
+    <span id="status" class="status" data-state="checking" role="status">Checking</span>
+  </header>
+
+  <section id="offline" class="offline" hidden>
+    <strong>Master Downloader isn't running</strong>
+    <ol class="steps">
+      <li>
+        <span>Open Master Downloader on this computer.</span>
+        <a class="btn" data-mac href="masterdl://add" target="_blank">Open Master Downloader</a>
+      </li>
+      <li><span>Come back here. This connects by itself.</span></li>
+      <li>
+        <span>Still not connected? The port may be different.</span>
+        <button id="checkPort" class="word" type="button">Check the port in Options</button>
+      </li>
+    </ol>
+    <p class="note">Until then, Chrome downloads files itself.</p>
+  </section>
+
+  <main id="mainView">
+    <section class="page">
+      <div class="tab-line">
+        <img id="tabIcon" width="16" height="16" alt="" hidden>
+        <span id="tabTitle">Current tab</span>
+      </div>
+      <button id="btnDownload" class="btn primary" type="button">Download this page's video</button>
+      <div class="row">
+        <button id="btnClip" class="btn" type="button" title="Opens the clip editor at the time the video is at now">Clip from here</button>
+        <button id="btnMp3" class="btn" type="button" title="Saves only the sound, as MP3">MP3 only</button>
+        <button id="btnGrab" class="btn" type="button" title="Lists every file and link on this page">All links</button>
+      </div>
+      <p id="actionMsg" class="msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="take">
+      <label class="toggle">
+        <span class="toggle-text">
+          <strong>Take over Chrome's downloads</strong>
+          <small id="interceptHint">Files of 1 MB or more go to Master Downloader. Hold <span data-win="Alt">⌥ Option</span> as you click to keep one in Chrome.</small>
+        </span>
+        <input id="intercept" type="checkbox" role="switch">
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+    </section>
+
+    <section class="recent">
+      <div class="group"><h2>Recent</h2><span id="jobsNote"></span></div>
+      <ul id="jobs"></ul>
+      <p id="jobsEmpty" class="empty" hidden>No downloads yet</p>
+    </section>
+
+    <details id="help">
+      <summary>Shortcuts and help</summary>
+      <ul id="keys" class="keys"></ul>
+      <p>To change a shortcut, open this address in Chrome.</p>
+      <div class="copybox"><code>chrome://extensions/shortcuts</code><button class="word" type="button">Copy</button></div>
+      <button id="openShortcuts" class="btn" type="button">Open it for me</button>
+      <p><strong>Take over</strong> means a file you click in Chrome is downloaded by the app instead. If the app is closed, Chrome carries on as usual.</p>
+      <p><strong>Smallest size</strong> keeps small files in Chrome. Change it in Options.</p>
+      <p><strong>Right-click</strong> a link, a video or selected text for the same actions.</p>
+    </details>
+
+    <footer class="foot">
+      <button id="openOptions" class="word" type="button">Options</button>
+      <span id="keyHint"></span>
+    </footer>
+  </main>
+
+  <section id="grabView" class="grab" hidden>
+    <div class="group">
+      <button id="grabBack" class="word" type="button">Back</button>
+      <span id="grabCount" aria-live="polite"></span>
+    </div>
+    <div id="grabTypes" class="types" role="group" aria-label="Link type"></div>
+    <div class="grab-filters">
+      <input id="grabQuery" type="search" aria-label="Filter by word or file ending" placeholder="Word or ending, like .pdf .zip" spellcheck="false" autocomplete="off">
+      <input id="grabRegex" type="text" aria-label="Filter by regular expression" placeholder="Regex" spellcheck="false" autocomplete="off">
+    </div>
+    <p id="grabRegexErr" class="msg bad" hidden></p>
+    <div class="grab-bar">
+      <button id="grabAll" class="word" type="button">Select all shown</button>
+      <button id="grabNone" class="word dim" type="button">Select none</button>
+    </div>
+    <ul id="grabList" class="grab-list"></ul>
+    <p id="grabEmpty" class="empty" hidden></p>
+    <button id="grabSend" class="btn primary" type="button" disabled>Download selected</button>
+    <p id="grabMsg" class="msg" role="status" aria-live="polite"></p>
+  </section>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 5,
+  "id": "com.masterdownloader.premiere",
+  "name": "Master Downloader",
+  "version": "3.0.0",
+  "main": "index.html",
+  "host": {
+    "app": "premierepro",
+    "minVersion": "25.0.0"
+  },
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "masterDownloaderPanel",
+      "label": { "default": "Master Downloader" },
+      "minimumSize": { "width": 230, "height": 320 },
+      "maximumSize": { "width": 2000, "height": 2000 },
+      "preferredDockedSize": { "width": 280, "height": 480 },
+      "preferredFloatingSize": { "width": 320, "height": 560 }
+    }
+  ],
+  "requiredPermissions": {
+    "network": {
+      "domains": ["http://127.0.0.1:47913"]
+    },
+    "localFileSystem": "request"
+  }
+}

@@ -1,0 +1,129 @@
+/* Shared look of the popup and the options page: flat paper, dark ink, one highlighter. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --text: #131416;
+  --dim: #5f636a;
+  --line: #e3e5e8;
+  --soft: #f3f4f6;
+  --softer: #e9ebee;
+  --bad: #c22f2f;
+  --mark: #ffd93b;
+  --mark-2: #a5ecc4;
+  --mark-3: #a9dcff;
+  --mark-4: #ffc79e;
+  --mark-5: #d9c6ff;
+  --on-mark: #131416;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17181a;
+    --text: #f1f2f3;
+    --dim: #9a9fa7;
+    --line: #2e3034;
+    --soft: #222427;
+    --softer: #2c2f33;
+    --bad: #ff8a80;
+    --mark-2: #7fd9a8;
+    --mark-3: #86c8f5;
+    --mark-4: #f7b381;
+    --mark-5: #c3aaf5;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+strong { font-weight: 600; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* buttons: ink, soft, words */
+.btn {
+  appearance: none;
+  display: inline-block;
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 14px;
+  background: var(--soft);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:hover { background: var(--softer); }
+.btn.primary { background: var(--text); color: var(--bg); }
+.btn.primary:hover { opacity: .86; }
+.btn:disabled, .btn.primary:disabled { opacity: .4; cursor: default; }
+.btn.busy { opacity: .6; pointer-events: none; }
+.word {
+  appearance: none;
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.word:hover { text-decoration: underline; text-underline-offset: 3px; }
+.word.dim { color: var(--dim); font-weight: 400; }
+
+/* square switch, the knob carries the marker */
+.toggle { display: flex; align-items: center; gap: 20px; cursor: pointer; position: relative; }
+.toggle-text { flex: 1; }
+.toggle-text strong, .toggle-text small { display: block; }
+.toggle-text small { margin-top: 2px; color: var(--dim); font-size: 12px; }
+.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch { flex: none; width: 34px; height: 20px; padding: 3px; border-radius: 5px; background: var(--softer); }
+.switch::after { content: ""; display: block; width: 14px; height: 14px; border-radius: 3px; background: #fff; }
+.toggle input:checked + .switch { background: var(--text); }
+.toggle input:checked + .switch::after { margin-left: 14px; background: var(--mark); }
+.toggle input:focus-visible + .switch { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* in-place help */
+.steps { display: grid; gap: 12px; counter-reset: step; }
+.steps > li { counter-increment: step; display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; }
+.steps > li::before {
+  content: counter(step);
+  grid-row: 1 / span 9;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--mark);
+  color: var(--on-mark);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+.steps > li > * { grid-column: 2; justify-self: start; }
+.steps > li > * + * { margin-top: 6px; }
+.steps > li > .copybox { justify-self: stretch; }
+.copybox {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: var(--soft);
+}
+.copybox code { flex: 1; min-width: 0; padding: 4px 0; overflow-wrap: anywhere; user-select: all; }
+code { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+.keys li { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; }
+.keys kbd { flex: none; font: inherit; font-weight: 600; }
+.keys kbd.none { color: var(--dim); font-weight: 400; }

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add downloads</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { display: flex; flex-direction: column; }
+  main { flex: 1; overflow-y: auto; padding: 18px 20px 12px; }
+  #links { width: 100%; min-height: 84px; max-height: 200px; font-size: 14px; line-height: 1.5; }
+  .hint { margin: 8px 0 14px; }
+  .hint code { font: 12px var(--code); color: var(--text); }
+  .card { padding: 14px 0; border-top: 1px solid var(--line); }
+  .top { display: flex; align-items: baseline; gap: 16px; }
+  .top b { font-size: 15px; font-weight: 600; }
+  .note { margin-top: 2px; }
+  .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 10px; }
+  .clips { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .clip { display: flex; align-items: center; gap: 10px; }
+  .clip b { min-width: 46px; font-weight: 600; }
+  .clip .field { width: 96px; }
+  .items { width: 230px; }
+  footer { padding: 12px 20px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+  .line { display: flex; align-items: center; gap: 16px; min-width: 0; }
+</style>
+</head>
+<body>
+<main>
+  <textarea class="field" id="links" aria-label="Links, one per line" placeholder="Paste links here, one per line" spellcheck="false"></textarea>
+  <p class="hint small dim">Files, YouTube and other video sites, playlists, magnets and .torrent links. For numbered files, <code>https://site.com/part[01-20].zip</code> adds part01 to part20.</p>
+  <div id="cards"></div>
+</main>
+<footer>
+  <div class="line">
+    <span class="dim">Save to</span>
+    <span class="grow cut" id="folder"></span>
+    <button type="button" class="word dim" id="auto" hidden>Use the usual folder</button>
+    <button type="button" class="word" id="pick">Choose folder</button>
+  </div>
+  <div class="line">
+    <span id="start"></span>
+    <span class="grow"></span>
+    <button type="button" class="soft" id="cancel">Cancel</button>
+    <button type="button" class="primary" id="go" title="Ctrl+Enter" disabled>Download</button>
+  </div>
+</footer>
+<script src="mock.js"></script>
+<script src="common.js"></script>
+<script src="add.js"></script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Master Downloader options</title>
+  <link rel="stylesheet" href="../lib/base.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Master Downloader in Chrome</h1>
+      <span id="saved" role="status" aria-live="polite"></span>
+    </header>
+
+    <section>
+      <h2>Connection</h2>
+      <div class="setting">
+        <div>
+          <label for="port">App port</label>
+          <p>Leave this at 47913 unless you changed the port in the app.</p>
+        </div>
+        <input id="port" type="number" min="1" max="65535" step="1" inputmode="numeric">
+      </div>
+      <div class="check">
+        <button id="test" class="btn" type="button">Test connection</button>
+        <p id="testResult" role="status" aria-live="polite"></p>
+      </div>
+      <div id="fix" class="help" hidden>
+        <h3>How to connect</h3>
+        <ol class="steps">
+          <li>
+            <span>Open Master Downloader on this computer. It keeps running in the <span data-win="system tray">menu bar</span>.</span>
+            <a class="btn" data-mac href="masterdl://add" target="_blank">Open Master Downloader</a>
+          </li>
+          <li><span>Press Test connection again.</span></li>
+          <li>
+            <span>Still nothing? Look up the port. <span data-win="In File Explorer paste this in the address bar.">In Finder press ⇧⌘G, paste this and open the file.</span> The number after "port" goes in the box above.</span>
+            <div class="copybox"><code data-win="%APPDATA%\Master Downloader\api.json">~/Library/Application Support/Master Downloader/api.json</code><button class="word" type="button">Copy</button></div>
+          </li>
+        </ol>
+        <p>While the app is closed, Chrome downloads files itself. Nothing is lost.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Chrome's downloads</h2>
+      <label class="toggle setting">
+        <span class="toggle-text">
+          <strong>Take over Chrome's downloads</strong>
+          <small>When you download a file in Chrome, the app downloads it instead. If the app is closed, Chrome carries on as usual.</small>
+        </span>
+        <input id="intercept" type="checkbox" role="switch">
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+      <div class="setting">
+        <div>
+          <label for="minSize">Smallest size to take over</label>
+          <p>Smaller files stay in Chrome. Use 0 to take every file. Files whose size Chrome doesn't know are always taken.</p>
+        </div>
+        <span class="unit"><input id="minSize" type="number" min="0" step="0.5" inputmode="decimal"> MB</span>
+      </div>
+      <div class="help">
+        <p><strong>To keep one file in Chrome,</strong> hold <span data-win="Alt">⌥ Option</span> as you click its link.</p>
+        <p><strong>Incognito windows</strong> are never taken over.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Videos and pages</h2>
+      <label class="toggle setting">
+        <span class="toggle-text">
+          <strong>Show a button on videos</strong>
+          <small>Point at a video and a small Download button appears in its top left corner. Move onto it for Clip, MP3 and Hide. Hide removes it until you reload the page.</small>
+        </span>
+        <input id="pill" type="checkbox" role="switch">
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+      <div class="setting tall">
+        <label for="blocked">Leave these sites alone</label>
+        <p id="blockedHelp">One site per line. Its subdomains count too. There is no button on these sites and Chrome keeps their downloads. The right-click menu, the toolbar button and the shortcuts still work.</p>
+        <textarea id="blocked" rows="4" spellcheck="false" aria-describedby="blockedHelp" placeholder="example.com&#10;bank.example.org"></textarea>
+      </div>
+      <div class="help">
+        <p><strong>Right-click</strong> a link, a video or selected text and choose Master Downloader. With text selected, every link in it is sent.</p>
+        <p><strong>All links</strong> in the toolbar button lists every file on a page, so you can pick many at once.</p>
+        <p><strong>No toolbar button?</strong> Click the puzzle piece at the top right of Chrome, then the pin next to Master Downloader.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Keyboard shortcuts</h2>
+      <ul id="keys" class="keys"></ul>
+      <div class="help">
+        <h3>How to change them</h3>
+        <ol class="steps">
+          <li>
+            <span>Open Chrome's shortcuts page, or paste this in the address bar.</span>
+            <div class="copybox"><code>chrome://extensions/shortcuts</code><button class="word" type="button">Copy</button></div>
+            <button id="shortcuts" class="btn" type="button">Open the shortcuts page</button>
+          </li>
+          <li><span>Find Master Downloader, click the pencil and press the keys you want.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section>
+      <h2>After you update the app</h2>
+      <div class="help">
+        <ol class="steps">
+          <li>
+            <span>Open Chrome's extensions page.</span>
+            <div class="copybox"><code>chrome://extensions</code><button class="word" type="button">Copy</button></div>
+            <button id="extensions" class="btn" type="button">Open the extensions page</button>
+          </li>
+          <li><span>Press the round arrow on Master Downloader. Then reload any pages that were open.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <footer>Extension version <span id="extVersion"></span></footer>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

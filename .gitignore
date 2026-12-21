@@ -1,0 +1,10 @@
+.build/
+build/
+*.xcodeproj
+.DS_Store
+.claude/
+Windows/src-tauri/target/
+Windows/src-tauri/gen/
+Windows/tools/bin/*
+!Windows/tools/bin/.keep
+Windows/dist/

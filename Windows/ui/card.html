@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Master Downloader card</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { height: auto; }
+  #root { position: relative; padding: 14px 16px 18px; }
+  .top { display: flex; justify-content: space-between; gap: 12px; }
+  .top .word { padding: 0; }
+  h1 { font-size: 16px; margin: 3px 0 1px; }
+  .btns { display: flex; gap: 8px; margin-top: 12px; }
+  /* how long the card stays: the marker runs out */
+  .time { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--m0); transform-origin: left; forced-color-adjust: none; }
+  @media (prefers-reduced-motion: reduce) { .time { display: none; } }
+</style>
+</head>
+<body>
+<div id="root" role="status"></div>
+<script src="mock.js"></script>
+<script src="common.js"></script>
+<script src="card.js"></script>
+</body>
+</html>

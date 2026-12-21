@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    # The app is developed with Xcode 27. This image is Apple silicon, so Homebrew is in /opt/homebrew as Package.swift expects.
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install libraries
+        run: brew install libtorrent-rasterbar ffmpeg deno
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+      - name: libtorrent flags still match Package.swift
+        run: |
+          for flag in $(sed -n 's/^Cflags://p' /opt/homebrew/lib/pkgconfig/libtorrent-rasterbar.pc | tr ' ' '\n' | grep '^-D'); do
+            grep -qF -- "\"$flag\"" Package.swift || { echo "::error::$flag is missing in Package.swift"; exit 1; }
+          done
+      - name: Build
+        run: swift build
+      - name: Test
+        run: MASTERDL_HOME="$(mktemp -d)" swift test
+      - name: Build the app
+        run: scripts/build-app.sh
+
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node --test Extension/chrome/tests/grab.test.mjs
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: Windows/src-tauri
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: Windows/src-tauri
+      - run: cargo test --locked
