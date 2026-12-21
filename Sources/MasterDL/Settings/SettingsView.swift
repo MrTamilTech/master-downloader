@@ -10,7 +10,6 @@ struct SettingsView: View {
     /// False once the window closes: the page and everything it watches are let go.
     @State private var showing = true
     @FocusState private var searching: Bool
-    @Environment(\.colorScheme) private var scheme
 
     private var hits: [SettingID] { SettingID.search(query) }
     private var finding: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -39,9 +38,11 @@ struct SettingsView: View {
         .padding(.horizontal, 20)
         .frame(width: 860)
         .frame(minHeight: 460, idealHeight: 700, maxHeight: .infinity, alignment: .top)
-        .background(Ink.bg)
+        .background(Backdrop())
         .ignoresSafeArea()
         .navigationTitle("Settings")
+        .toolbar(removing: .title)
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .background(SettingsWindowSetup(onOpen: { model.reload(); showing = true }, onClose: { showing = false; query = "" }))
         .tint(Ink.text)
     }
@@ -51,7 +52,7 @@ struct SettingsView: View {
             .textFieldStyle(.plain).font(.system(size: 15)).foregroundStyle(Ink.text)
             .focused($searching)
             .padding(.horizontal, 14).frame(height: 42)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Ink.soft))
+            .background(Capsule().fill(Ink.soft)).modifier(Rim(radius: 21))
             .overlay(alignment: .trailing) {
                 if !query.isEmpty { Button("Clear") { query = "" }.buttonStyle(.inkText).padding(.trailing, 14) }
             }
@@ -72,17 +73,15 @@ struct SettingsView: View {
     }
 
     private var pageList: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 3) {
             ForEach(SettingsPage.allCases) { p in
                 let on = p == nav.page && !finding
                 Button { query = ""; nav.show(p) } label: {
                     Text(p.title)
                         .font(on ? Type.heading : Type.body)
-                        .foregroundStyle(on ? (scheme == .dark ? Ink.onMark : Ink.text) : Ink.dim)
-                        .background(alignment: .bottom) {
-                            if on { Rectangle().fill(Theme.mark).frame(height: scheme == .dark ? nil : 8) }
-                        }
-                        .padding(.vertical, 3.5)
+                        .foregroundStyle(on ? .white : Ink.text)
+                        .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                        .background { if on { Capsule().fill(Tint.blue.fill).shadow(color: Tint.blue.glow.opacity(0.45), radius: 7, y: 2) } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -154,16 +153,22 @@ private struct SettingsWindowSetup: NSViewRepresentable {
             watching.forEach(NotificationCenter.default.removeObserver)
             watching = []
             guard let w = window else { return }
+            dress(w)
+            DispatchQueue.main.async { [weak self] in self?.dress(w) }
+            let c = NotificationCenter.default
+            watching = [
+                c.addObserver(forName: NSWindow.didBecomeKeyNotification, object: w, queue: .main) { [weak self, weak w] _ in MainActor.assumeIsolated { w.map { self?.dress($0) }; self?.onOpen() } },
+                c.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.onClose() } },
+            ]
+        }
+
+        /// SwiftUI puts its own title bar back while it opens the window, so this runs again after that.
+        private func dress(_ w: NSWindow) {
             w.title = "Settings"
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
             w.styleMask.insert([.fullSizeContentView, .resizable])
             w.backgroundColor = NSColor(Ink.bg)
-            let c = NotificationCenter.default
-            watching = [
-                c.addObserver(forName: NSWindow.didBecomeKeyNotification, object: w, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.onOpen() } },
-                c.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.onClose() } },
-            ]
         }
     }
 }

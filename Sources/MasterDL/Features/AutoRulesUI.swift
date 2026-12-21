@@ -79,7 +79,7 @@ struct RuleEditor: View {
             .padding(16)
         }
         .frame(width: 580, height: 640)
-        .background(Ink.bg)
+        .background(Backdrop(clear: false))
     }
 
     private func field(_ title: String, _ text: Binding<String>, _ prompt: String, code: Bool = true) -> some View {

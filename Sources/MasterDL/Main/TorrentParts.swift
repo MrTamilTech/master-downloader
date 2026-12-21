@@ -41,12 +41,12 @@ struct TorrentFilesPart: View {
         let done = f.size > 0 ? Double(f.progressBytes) / Double(f.size) : 0
         return Button { choice[f.index] = !on } label: {
             HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 3).fill(on ? Ink.text : Ink.softer).frame(width: 15, height: 15)
-                    .overlay { if on { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.bg) } }
+                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(on ? AnyShapeStyle(Tint.blue.fill) : AnyShapeStyle(Ink.softer)).frame(width: 17, height: 17)
+                    .overlay { if on { Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white) } }
                 VStack(alignment: .leading, spacing: 3) {
                     Text((f.path as NSString).lastPathComponent).foregroundStyle(on ? Ink.text : Ink.dim).lineLimit(1).truncationMode(.middle)
                     if done > 0, on {
-                        GeometryReader { g in Ink.softer.overlay(alignment: .leading) { Theme.mark.frame(width: g.size.width * min(1, done)) } }.frame(height: 3)
+                        GeometryReader { g in Ink.softer.overlay(alignment: .leading) { Tint.leaf.fill.frame(width: g.size.width * min(1, done)) } }.frame(height: 4).clipShape(Capsule())
                     }
                 }
                 Spacer(minLength: 8)
@@ -201,8 +201,8 @@ struct PieceBar: View {
             ctx.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: h)), with: .color(Ink.softer))
             for (i, pct) in map.enumerated() {
                 let x = (CGFloat(i) * w).rounded(), next = (CGFloat(i + 1) * w).rounded()      // whole points, so no seams
-                if pct > 0 { ctx.fill(Path(CGRect(x: x, y: 0, width: max(1, next - x), height: h)), with: .color(Ink.text.opacity(pct >= 100 ? 1 : 0.2 + 0.4 * Double(pct) / 100))) }
-                if i < active.count, active[i] == 1, pct < 100 { ctx.fill(Path(CGRect(x: x, y: h + 2, width: max(1, next - x), height: 3)), with: .color(Ink.text)) }
+                if pct > 0 { ctx.fill(Path(CGRect(x: x, y: 0, width: max(1, next - x), height: h)), with: .color(Tint.sky.glow.opacity(pct >= 100 ? 1 : 0.25 + 0.4 * Double(pct) / 100))) }
+                if i < active.count, active[i] == 1, pct < 100 { ctx.fill(Path(CGRect(x: x, y: h + 2, width: max(1, next - x), height: 3)), with: .color(Tint.amber.glow)) }
             }
         }
         .accessibilityHidden(true)
@@ -220,7 +220,7 @@ struct SegmentBar: View {
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Ink.softer))
             for s in segments {
                 let x = CGFloat(s.start) * k
-                ctx.fill(Path(CGRect(x: x, y: 0, width: max(0, CGFloat(s.pos - s.start) * k), height: size.height)), with: .color(s.done ? Ink.text : Ink.text.opacity(0.6)))
+                ctx.fill(Path(CGRect(x: x, y: 0, width: max(0, CGFloat(s.pos - s.start) * k), height: size.height)), with: .color(s.done ? Tint.sky.glow : Tint.sky.glow.opacity(0.65)))
                 if s.start > 0 { ctx.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)), with: .color(Ink.bg)) }
             }
         }

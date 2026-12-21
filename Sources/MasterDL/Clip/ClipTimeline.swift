@@ -29,7 +29,8 @@ struct ClipTimeline: View {
                         .font(Type.body).foregroundStyle(Ink.dim).frame(width: w, height: h)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .modifier(Rim(radius: 12))
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { hand.move(from: $0.startLocation.x, to: $0.location.x, width: w, model: model) }

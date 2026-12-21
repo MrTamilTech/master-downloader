@@ -13,6 +13,9 @@ final class PanelModel: ObservableObject {
     /// Section asked for by `show(_:)`: it opens fully and scrolls into view.
     @Published var asked: PanelSection?
     @Published var dropping = false
+    /// Choosing several downloads, to remove them together.
+    @Published var picking = false { didSet { if !picking { picked = [] } } }
+    @Published var picked: Set<String> = []
     /// Cleared items that "Undo" brings back (kept for 8 seconds).
     @Published private(set) var undo: [Job] = []
     @Published var maxHeight: CGFloat = 560
@@ -33,6 +36,7 @@ final class PanelModel: ObservableObject {
             self.signature = sig
             self.lastSet = Date()
             self.jobs = list
+            if self.picking { self.picked.formIntersection(list.map(\.id)) }
         }
     }
 
@@ -41,16 +45,29 @@ final class PanelModel: ObservableObject {
         jobs = []
         asked = nil
         dropping = false
+        picking = false
     }
 
     func clear(completed: Bool, failed: Bool) {
         let gone = DownloadManager.shared.clearFinished(completed: completed, failed: failed)
+        offerUndo(gone)
+    }
+
+    private func offerUndo(_ gone: [Job]) {
         guard !gone.isEmpty else { return }
         undo = gone
         Sounds.haptic()
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
             if self?.undo.map(\.id) == gone.map(\.id) { self?.undo = [] }
         }
+    }
+
+    /// Takes the ticked downloads off the list. The files stay.
+    func removePicked() {
+        let gone = jobs.filter { picked.contains($0.id) }
+        gone.forEach { DownloadManager.shared.remove($0.id) }
+        picking = false
+        offerUndo(gone.filter(\.keepsFile))
     }
 
     func undoClear() {
@@ -77,7 +94,7 @@ final class MenuPanel {
     private var closedAt = Date.distantPast
     private var demo = false
 
-    static var width: CGFloat { SettingsStore.shared.current.panelSize == "medium" ? 480 : 400 }
+    static var width: CGFloat { SettingsStore.shared.current.panelSize == "medium" ? 520 : 440 }
     static var isMedium: Bool { SettingsStore.shared.current.panelSize == "medium" }
 
     // MARK: menu bar item
@@ -168,7 +185,7 @@ final class MenuPanel {
 
     private func open() {
         let place = anchor()
-        model.maxHeight = min(Self.isMedium ? 720 : 560, place.screen.visibleFrame.height - 24)
+        model.maxHeight = min(Self.isMedium ? 780 : 640, place.screen.visibleFrame.height - 24)
         model.follow()
         let p = FloatPanel(width: Self.width, height: model.maxHeight, level: .statusBar, root: PanelView(model: model) { [weak self] h in self?.fit(h) }) { inside in
             if !inside { MenuPanel.shared.pointerLeft() }

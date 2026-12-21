@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+- New look on Mac and Windows: frosted glass, a colour for each kind of file, and progress bars that glow
+- Every download is a card of its own, with its folder on it. Click the folder to show it
+- Remove is on every card, and Select removes several at once. It says what happens to the files
+- Mac: buttons to show one kind of file, and Select in the menu bar panel too
+- Mac: bars can use one colour for all, in Settings, Look
+
 ## 3.0.0
 
 The first public release.

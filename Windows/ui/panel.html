@@ -6,35 +6,37 @@
 <link rel="stylesheet" href="style.css">
 <style>
   html, body { height: auto; }
-  header { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px 10px; }
-  #speed { font: 600 22px/1.3 var(--display); white-space: nowrap; }
-  #body { padding: 0 12px 12px; max-height: 560px; overflow-y: auto; }
-  .run { position: relative; margin-bottom: 4px; }
-  .run .act { position: absolute; right: 4px; top: 4px; height: 24px; padding: 0 10px; background: var(--text); color: var(--bg); opacity: 0; }
-  .run:hover .act, .run:focus-within .act { opacity: 1; }
-  .run:hover .mark span, .run:focus-within .mark span { visibility: hidden; }
-  .sec { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 4px 4px; }
-  .sec h2 { font-size: 13px; font-weight: 600; }
-  .sec .word { padding: 0; }
-  .item { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 8px; border-radius: 5px; }
-  .item:hover { background: var(--soft); }
-  .item > button:first-child { flex: 1; text-align: left; font-weight: 500; line-height: 32px; }
-  .more { padding: 6px 8px; }
-  .none { padding: 4px 4px 8px; }
-  footer { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
-  footer input { flex: 1; height: 28px; }
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 14px 8px; }
+  #speed { font: 700 22px/1.3 var(--display); letter-spacing: -.4px; white-space: nowrap; }
+  header .bt { height: 32px; padding: 0 12px; }
+  #body { padding: 0 12px 6px; max-height: 540px; overflow-y: auto; }
+  .ckw { display: none; }
+  .dl { margin-bottom: 8px; border-radius: 18px; }
+  .dl .main { min-height: 64px; padding: 10px 11px; gap: 10px; }
+  .dl .nm { font-size: 14px; }
+  .dl .th { width: 42px; height: 42px; border-radius: 12px; }
+  .acts .bt, .acts .bt.ic { width: 32px; height: 32px; padding: 0; }
+  .sec { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 4px 6px; }
+  .sec h2 { font-size: 14px; font-weight: 700; }
+  .item { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 6px 4px 14px; margin-bottom: 6px; border-radius: 16px; background: var(--card2); box-shadow: inset 0 0 0 1px var(--edge); }
+  .item > button:first-child { flex: 1; min-width: 0; text-align: left; font-weight: 550; line-height: 30px; border-radius: 8px; }
+  .more { padding: 2px 8px 6px; }
+  .none { padding: 4px 6px 12px; }
+  footer { display: flex; align-items: center; gap: 10px; margin: 6px 12px 12px; padding: 7px 8px 7px 14px; border-radius: 22px; }
+  footer input { flex: 1; height: 32px; }
+  footer .bt { height: 34px; }
 </style>
 </head>
 <body>
 <div id="root">
   <header>
     <span id="speed"></span><span class="dim grow cut" id="count"></span>
-    <button type="button" class="word" id="all"></button>
+    <button type="button" class="bt amber tint" id="all"></button>
   </header>
   <div id="body"></div>
-  <footer>
+  <footer class="glass">
     <input class="bare" id="paste" aria-label="Paste a link" placeholder="Paste a link" spellcheck="false" autocomplete="off">
-    <button type="button" class="word" id="open">Open window</button>
+    <button type="button" class="bt blue glow" id="open">Open window</button>
   </footer>
 </div>
 <script src="mock.js"></script>

@@ -21,6 +21,7 @@ enum Page: String, CaseIterable, Identifiable {
 enum ShowFilter: Hashable {
     case all, active, completed, failed, scheduled
     case kind(JobKind)
+    case look(FileLook)
     case category(String)
 
     var title: String {
@@ -34,6 +35,7 @@ enum ShowFilter: Hashable {
         case .kind(.audio): "Music"
         case .kind(.torrent): "Torrents"
         case .kind(.file): "Files"
+        case .look(let l): l.title
         case .category(let c): c
         }
     }
@@ -46,6 +48,7 @@ enum ShowFilter: Hashable {
         case .failed: j.status == .failed
         case .scheduled: j.status == .scheduled
         case .kind(let k): j.kind == k
+        case .look(let l): FileLook(j) == l
         case .category(let c): j.category == c
         }
     }
@@ -68,6 +71,8 @@ final class AppModel: ObservableObject {
     @Published var filter: ShowFilter = .all
     @Published var search = ""
     @Published var picked = Picking()
+    /// Choosing several downloads: a click ticks a card, and the bottom bar shows what can be done with them.
+    @Published var picking = false
     /// The one row that is open.
     @Published var expanded: String?
     /// Set to scroll the list to a download.
@@ -90,6 +95,7 @@ final class AppModel: ObservableObject {
         page = .downloads
         filter = .all
         search = ""
+        picking = false
         picked.set(id)
         expanded = id
         scrollTo = id
@@ -125,6 +131,27 @@ final class AppModel: ObservableObject {
         }))
     }
 
+    func stopPicking() { picking = false; picked.set(nil) }
+
+    /// Ticks or unticks one card. The first tick starts choosing.
+    func tick(_ id: String) {
+        if !picking { picking = true; expanded = nil; picked.set(nil) }
+        picked.click(id, in: [], flags: .command)
+    }
+
+    /// Takes downloads off the list. The files stay. Finished ones can come back.
+    func removeFromList(_ jobs: [Job]) {
+        guard !jobs.isEmpty else { return }
+        jobs.forEach { manager.remove($0.id) }
+        picking = false
+        let say = jobs.count == 1 ? "Removed “\(jobs[0].title)” from the list" : "Removed \(jobs.count) downloads from the list"
+        guard jobs.allSatisfy(\.keepsFile) else { showToast(say); return }
+        showToast(say + ". \(jobs.count == 1 ? "The file stays" : "The files stay").", action: ("Undo", { [weak self] in
+            self?.manager.restore(jobs)
+            self?.toast = nil
+        }))
+    }
+
     /// Takes downloads off the list and moves their files to the Trash, after asking.
     func trash(_ jobs: [Job]) {
         guard !jobs.isEmpty else { return }
@@ -132,6 +159,7 @@ final class AppModel: ObservableObject {
         guard Ask.yes(one ? "Move “\(jobs[0].title)” to the Trash?" : "Move the files of \(jobs.count) downloads to the Trash?",
                       "\(one ? "The download leaves" : "The downloads leave") the list too. You can take the files back out of the Trash.", button: "Move to Trash") else { return }
         jobs.forEach { manager.remove($0.id, deleteFiles: true) }
+        picking = false
     }
 
     func setSpeedLimit(_ v: Int64) {

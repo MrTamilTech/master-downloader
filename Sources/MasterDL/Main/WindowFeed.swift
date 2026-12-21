@@ -12,6 +12,8 @@ final class WindowFeed: ObservableObject {
     private(set) var networks: [NetworkInterfaceInfo] = []
     private(set) var speed: Double = 0
     private(set) var limit: Int64 = 0
+    /// Total speed at the last redraws, newest last.
+    private(set) var recent: [Double] = []
     /// Goes up by one with every redraw; views that ask the torrent engine for more refresh on it.
     private(set) var beat = 0
 
@@ -36,6 +38,7 @@ final class WindowFeed: ObservableObject {
 
     private func stop() {
         sub = nil
+        recent = []
         later?.cancel(); later = nil
     }
 
@@ -84,6 +87,7 @@ final class WindowFeed: ObservableObject {
         let m = DownloadManager.shared
         networks = m.networks
         speed = m.totalSpeed
+        recent = speed > 0 ? recent.suffix(29) + [speed] : []
         limit = SettingsStore.shared.current.globalSpeedLimit
         jobs = m.jobs
     }
@@ -276,7 +280,7 @@ struct JobNets {
     func color(_ k: String) -> Color {
         let all = keys
         guard let i = all.firstIndex(of: k) else { return Ink.softer }
-        return Theme.marks(all.count)[i]
+        return Theme.networks[i % Theme.networks.count]
     }
 
     /// One stroke per network, together as long as the progress.

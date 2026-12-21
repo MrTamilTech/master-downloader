@@ -2,8 +2,8 @@ import AppKit
 import MasterCore
 import SwiftUI
 
-// The parts every screen is built from. Look: flat paper, dark ink, one highlighter.
-// Nothing here animates on its own; views redraw only when their values change.
+// The parts every screen is built from. Look: frosted glass, one colour per kind of file, a glow on what matters.
+// The glass itself, the coloured buttons and the running bar are in Glass.swift.
 
 /// Text sizes. Use these, not raw sizes.
 enum Type {
@@ -48,7 +48,8 @@ struct MarkerRow: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .modifier(Rim(radius: 9))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(name), \(Int(progress * 100)) percent, \(trailing)")
     }
@@ -76,7 +77,7 @@ struct MiniBars: View {
             let gap: CGFloat = 2, w = (size.width - gap * CGFloat(count - 1)) / CGFloat(count)
             for (i, x) in v.enumerated() {
                 let h = max(1, size.height * CGFloat(x / top))
-                ctx.fill(Path(roundedRect: CGRect(x: CGFloat(i + count - v.count) * (w + gap), y: size.height - h, width: w, height: h), cornerRadius: 1), with: .color(Ink.text))
+                ctx.fill(Path(roundedRect: CGRect(x: CGFloat(i + count - v.count) * (w + gap), y: size.height - h, width: w, height: h), cornerRadius: 1), with: .linearGradient(Gradient(colors: [Tint.sky.glow, Color(nsColor: NSColor(hex: Tint.sky.b))]), startPoint: CGPoint(x: 0, y: size.height), endPoint: .zero))
             }
         }
         .accessibilityHidden(true)
@@ -94,21 +95,24 @@ struct MiniBars: View {
 
 // MARK: controls
 
-/// `.primary` ink fill, `.soft` grey fill, `.text` bold words only, `.danger` red words only.
+/// `.primary` glowing blue, `.soft` clear glass, `.text` blue words only, `.danger` red words only.
 struct InkButton: ButtonStyle {
     enum Kind { case primary, soft, text, danger }
     var kind: Kind = .soft
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration c: Configuration) -> some View {
-        let words = kind == .text || kind == .danger
-        c.label
-            .font(Type.heading).lineLimit(1)
-            .foregroundStyle(kind == .primary ? Ink.bg : kind == .danger ? Ink.bad : Ink.text)
-            .padding(.horizontal, words ? 0 : 14).padding(.vertical, words ? 4 : 7)
-            .background(RoundedRectangle(cornerRadius: 6).fill(kind == .primary ? Ink.text : kind == .soft ? (c.isPressed ? Ink.softer : Ink.soft) : .clear))
-            .opacity(enabled ? (c.isPressed ? 0.7 : 1) : 0.4)
-            .contentShape(Rectangle())
+        switch kind {
+        case .primary: GlowButton(tint: .blue, strength: .full).makeBody(configuration: c)
+        case .soft: GlowButton().makeBody(configuration: c)
+        case .text, .danger:
+            c.label
+                .font(Type.heading).lineLimit(1)
+                .foregroundStyle(kind == .danger ? Ink.bad : Tint.blue.words)
+                .padding(.vertical, 4)
+                .opacity(enabled ? (c.isPressed ? 0.7 : 1) : 0.4)
+                .contentShape(Rectangle())
+        }
     }
 }
 
@@ -119,17 +123,19 @@ extension ButtonStyle where Self == InkButton {
     static var inkDanger: InkButton { InkButton(kind: .danger) }
 }
 
-/// Square switch; the knob carries the marker colour when on.
+/// The switch: green and lit when on.
 struct InkSwitch: ToggleStyle {
     func makeBody(configuration c: Configuration) -> some View {
         HStack(spacing: 10) {
             c.label
             Button { c.isOn.toggle() } label: {
-                RoundedRectangle(cornerRadius: 5).fill(c.isOn ? Ink.text : Ink.softer)
-                    .frame(width: 34, height: 20)
+                Capsule().fill(c.isOn ? AnyShapeStyle(Tint.green.fill) : AnyShapeStyle(Ink.dim.opacity(0.42)))
+                    .frame(width: 38, height: 22)
                     .overlay(alignment: c.isOn ? .trailing : .leading) {
-                        RoundedRectangle(cornerRadius: 3).fill(c.isOn ? Theme.mark : Color.white).frame(width: 14, height: 14).padding(3)
+                        Circle().fill(.white).frame(width: 18, height: 18).padding(2).shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
                     }
+                    .shadow(color: c.isOn ? Tint.green.glow.opacity(0.5) : .clear, radius: 5, y: 1)
+                    .animation(.easeOut(duration: 0.15), value: c.isOn)
             }
             .buttonStyle(.plain)
         }
@@ -150,25 +156,26 @@ struct Choice<T: Hashable>: View {
                 Button { selection = o.value } label: {
                     Text(o.title).font(on ? Type.heading : Type.body).foregroundStyle(on ? Ink.text : Ink.dim)
                         .padding(.horizontal, 11).padding(.vertical, 5)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(on ? Ink.bg : .clear))
+                        .background { if on { Capsule().fill(Ink.raise).shadow(color: .black.opacity(0.14), radius: 3, y: 1) } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(2)
-        .background(RoundedRectangle(cornerRadius: 7).fill(Ink.soft))
+        .padding(3)
+        .background(Capsule().fill(Ink.softer))
         .fixedSize()
     }
 }
 
-/// Flat grey text field background.
+/// Glass behind a text field.
 struct InkField: ViewModifier {
     func body(content: Content) -> some View {
         content.textFieldStyle(.plain).font(Type.body).foregroundStyle(Ink.text)
             .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Ink.soft))
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Ink.soft))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Ink.line))
     }
 }
 
@@ -191,24 +198,23 @@ struct GroupTitle: View {
 
 // MARK: settings parts
 
-/// One setting: name, one line of plain explanation, control on the right, hairline below.
+/// One setting on its own card: name, one line of plain explanation, control on the right.
 struct SettingRow<Control: View>: View {
     var title: String
     var note: String = ""
     @ViewBuilder var control: Control
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 24) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(Type.heading).foregroundStyle(Ink.text)
-                    if !note.isEmpty { Text(note).font(Type.small).foregroundStyle(Ink.dim).fixedSize(horizontal: false, vertical: true) }
-                }
-                Spacer(minLength: 0)
-                control
+        HStack(alignment: .center, spacing: 24) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(Type.heading).foregroundStyle(Ink.text)
+                if !note.isEmpty { Text(note).font(Type.small).foregroundStyle(Ink.dim).fixedSize(horizontal: false, vertical: true) }
             }
-            .padding(.vertical, 12)
-            Rule()
+            Spacer(minLength: 0)
+            control
         }
+        .padding(.vertical, 12).padding(.horizontal, 14)
+        .card(14)
+        .padding(.bottom, 8)
     }
 }
 
@@ -239,7 +245,7 @@ struct CopyBox: View {
             .buttonStyle(.inkText)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 6).fill(Ink.soft))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Ink.softer))
     }
 }
 
@@ -262,7 +268,7 @@ struct HowTo: View {
                 HStack {
                     Text(title).font(Type.heading).foregroundStyle(Ink.text)
                     Spacer()
-                    Text(open ? "Hide steps" : "Show steps").font(Type.body).foregroundStyle(Ink.dim)
+                    Text(open ? "Hide steps" : "Show steps").font(Type.heading).foregroundStyle(Tint.blue.words)
                 }
                 .padding(.vertical, 12).contentShape(Rectangle())
             }
@@ -271,8 +277,8 @@ struct HowTo: View {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
                         HStack(alignment: .top, spacing: 12) {
-                            Text("\(i + 1)").font(Type.heading).foregroundStyle(Ink.onMark).frame(width: 20, height: 20)
-                                .background(RoundedRectangle(cornerRadius: 4).fill(Theme.mark))
+                            Text("\(i + 1)").font(Type.heading).foregroundStyle(.white).frame(width: 22, height: 22)
+                                .background(Circle().fill(Tint.blue.fill))
                             VStack(alignment: .leading, spacing: 7) {
                                 Text(s.say).font(Type.body).foregroundStyle(Ink.text).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
                                 if let c = s.copy { CopyBox(text: c) }
@@ -283,7 +289,9 @@ struct HowTo: View {
                 }
                 .padding(.bottom, 16)
             }
-            Rule()
         }
+        .padding(.horizontal, 14)
+        .card(14)
+        .padding(.bottom, 8)
     }
 }

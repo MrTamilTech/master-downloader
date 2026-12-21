@@ -149,7 +149,7 @@ private struct CountdownLine: NSViewRepresentable {
         override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); place() }
         func place() {
             line?.bounds = CGRect(origin: .zero, size: bounds.size)
-            effectiveAppearance.performAsCurrentDrawingAppearance { line?.backgroundColor = NSColor(Theme.mark).cgColor }
+            effectiveAppearance.performAsCurrentDrawingAppearance { line?.backgroundColor = NSColor(hex: Tint.sky.a).cgColor }
         }
     }
 
@@ -318,25 +318,26 @@ struct NoteView: View {
     var detail: String
     var symbol: String
     var bad: Bool
-    static let height: CGFloat = 40
+    static let height: CGFloat = 46
 
     static func width(_ title: String, _ detail: String) -> CGFloat {
         let t = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]).width
         let d = (detail as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13)]).width
-        return min(412, max(160, (t + d + 80).rounded(.up)))
+        return min(412, max(160, (t + d + 92).rounded(.up)))
     }
 
     var body: some View {
         let w = Self.width(title, detail)
         HStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(bad ? Ink.bad : Ink.text).frame(width: 16)
+            Image(systemName: symbol).font(.system(size: 12, weight: .bold)).foregroundStyle(.white).frame(width: 26, height: 26)
+                .background(Circle().fill((bad ? Tint.red : title == "Done" ? .green : .blue).fill))
             Text(title).font(Type.heading).foregroundStyle(bad ? Ink.bad : Ink.text).fixedSize()
             Text(detail).font(Type.body).foregroundStyle(Ink.dim).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 11).padding(.trailing, 14)
         .frame(width: w, height: Self.height)
-        .floatingPaper()
+        .floatingGlass(Self.height / 2)
         .contentShape(Rectangle())
         .onTapGesture { CornerCard.shared.hideNote(); MenuPanel.shared.show(.downloads) }
         .frame(width: 412, alignment: .leading)
@@ -355,27 +356,40 @@ struct LinkCard: View {
                 Spacer()
                 Button("Dismiss") { CornerCard.shared.dismiss() }.buttonStyle(QuietWord()).fixedSize()
             }
-            Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.text)
-                .lineLimit(card.error == nil ? 2 : 4).fixedSize(horizontal: false, vertical: true).padding(.top, 5)
-                .help(card.url)
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(card.subtitle).font(Type.body).monospacedDigit().foregroundStyle(Ink.dim).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 0)
-                if !choices.isEmpty { qualityMenu }
+            HStack(spacing: 13) {
+                FileTile(look, key: card.info?.thumbnail.flatMap { $0.hasPrefix("https://") && SettingsStore.shared.current.proxyURL.isEmpty ? $0 : nil }, size: 58)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.text)
+                        .lineLimit(card.error == nil ? 2 : 4).fixedSize(horizontal: false, vertical: true)
+                        .help(card.url)
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(card.subtitle).font(Type.body).monospacedDigit().foregroundStyle(Ink.dim).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 0)
+                        if !choices.isEmpty { qualityMenu }
+                    }
+                }
             }
-            .padding(.top, 3)
+            .padding(.top, 10)
             actions.padding(.top, 14)
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 18)
         .frame(width: 412)
         .fixedSize(horizontal: false, vertical: true)
         .overlay(alignment: .bottom) { CountdownLine(countdown: countdown).frame(height: 4).accessibilityHidden(true) }
-        .floatingPaper()
+        .floatingGlass(22)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resized($0) }
     }
 
     private var title: String {
         card.error ?? card.info?.title ?? card.info?.filename ?? (card.loading ? "Reading the link" : PanelText.link(card.url))
+    }
+
+    private var look: FileLook {
+        switch card.info?.kind {
+        case .media, .playlist: .video
+        case .torrent: .torrent
+        default: card.url.lowercased().hasPrefix("magnet:") ? .torrent : FileLook(name: card.info?.filename ?? card.url)
+        }
     }
 
     private var choices: [Int] {

@@ -99,6 +99,8 @@ public struct AppSettings: Codable, Sendable {
 
     // Appearance
     public var accent: String = "yellow"     // marker colour: yellow, lime, mint, sky, peach, lilac
+    /// Progress bars take the colour of the kind of file; off = the marker colour for all.
+    public var colourByType: Bool = true
     public var theme: String = "system"      // system, light, dark
     public var compactRows: Bool = false
 

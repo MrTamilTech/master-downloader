@@ -63,11 +63,11 @@ private final class FirstClickHost: NSHostingView<AnyView> {
 }
 
 extension View {
-    /// Paper with a hairline edge: the surface of every floating window.
-    func floatingPaper() -> some View {
-        background(Ink.bg)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Ink.line, lineWidth: 1).allowsHitTesting(false))
+    /// Frosted glass with a bright edge: the surface of every floating window.
+    func floatingGlass(_ radius: CGFloat = 20) -> some View {
+        background(Backdrop(corner: radius))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .modifier(Rim(radius: radius))
     }
 }
 

@@ -236,11 +236,10 @@ struct AddSheet: View {
             }
             .frame(maxHeight: .infinity)
 
-            Rule()
-            footer.padding(.horizontal, 24).padding(.vertical, 14)
+            footer.padding(.horizontal, 24).padding(.vertical, 14).background(Ink.soft)
         }
         .frame(width: 720, height: 640)
-        .background(Ink.bg)
+        .background(Backdrop(clear: false))
         .onAppear {
             guard text.isEmpty else { return }
             text = initial
@@ -259,7 +258,7 @@ struct AddSheet: View {
             .focused($editing)
             .padding(.horizontal, 7).padding(.vertical, 9)
             .frame(height: 70)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Ink.soft))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Ink.card)).modifier(Rim(radius: 14))
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text("Paste a link here. For several, put each on its own line.").font(Type.body).foregroundStyle(Ink.dim)
@@ -358,7 +357,7 @@ struct AddSheet: View {
                     TextEditor(text: $mirrorsText)
                         .font(Type.body).foregroundStyle(Ink.text).scrollContentBackground(.hidden).scrollIndicators(.never)
                         .padding(.horizontal, 5).padding(.vertical, 7).frame(height: 54)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Ink.soft))
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Ink.softer))
                         .accessibilityLabel("Mirrors, one per line")
                 }
                 AddLine(label: "Example") { CopyBox(text: "https://mirror.example.org/ubuntu.iso\nhttps://mirror2.example.org/ubuntu.iso") }
@@ -409,15 +408,15 @@ struct AddSheet: View {
                     Button(autoFolder.menu) { folder = "" }
                     Button("Choose a folder…") { pickFolder() }
                 } label: {
-                    Text("Save to: \(folder.isEmpty ? autoFolder.short : (folder as NSString).lastPathComponent)").lineLimit(1).truncationMode(.middle)
+                    Label("Save to: \(folder.isEmpty ? autoFolder.short : (folder as NSString).lastPathComponent)", systemImage: "folder").lineLimit(1).truncationMode(.middle)
                 }
-                .menuStyle(.button).buttonStyle(.inkSoft).menuIndicator(.hidden).fixedSize()
+                .menuStyle(.button).buttonStyle(.glass(.blue)).menuIndicator(.hidden).fixedSize()
                 .help(folder.isEmpty ? autoFolder.help : (folder as NSString).abbreviatingWithTildeInPath)
                 Choice(selection: $startMode, options: [(0, "Start now"), (1, "Paused"), (2, "Later")])
                 Spacer(minLength: 0)
                 Button(model.added > 0 ? "Close" : "Cancel") { dismiss() }.buttonStyle(.inkSoft).keyboardShortcut(.cancelAction)
-                Button(busy ? "Adding" : model.ready.count > 1 ? "Download \(model.ready.count)" : "Download") { Task { await submit() } }
-                    .buttonStyle(.inkPrimary).keyboardShortcut(.defaultAction)
+                Button { Task { await submit() } } label: { Label(busy ? "Adding" : model.ready.count > 1 ? "Download \(model.ready.count)" : "Download", systemImage: "arrow.down.to.line") }
+                    .buttonStyle(.glow(.blue, size: 40)).keyboardShortcut(.defaultAction)
                     .disabled(model.ready.isEmpty || busy || badProxy)
             }
         }
@@ -519,7 +518,7 @@ struct AddRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 if !alone {
                     Toggle("", isOn: $item.include).toggleStyle(AddCheck()).accessibilityLabel("Include \(item.name)")
                 }
@@ -533,14 +532,16 @@ struct AddRow: View {
                     }
                 }
             }
-            .padding(.vertical, 14)
-            Rule()
+            .padding(.vertical, 14).padding(.horizontal, 16)
+            .card(18)
+            .padding(.bottom, 10)
         }
         .opacity(item.include || alone ? 1 : 0.5)
     }
 
     private var head: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+        HStack(alignment: .center, spacing: 14) {
+            FileTile(look, key: preview, size: alone ? 72 : 46, wide: preview != nil && alone ? 124 : nil)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.info == nil && item.loading ? "Checking this link" : item.info == nil ? (Links.host(item.url) ?? item.url) : item.name)
                     .font(Type.name).foregroundStyle(Ink.text).lineLimit(2)
@@ -553,6 +554,19 @@ struct AddRow: View {
                     .accessibilityLabel("\(item.open ? "Close" : "Change") the choices for \(item.name)")
             }
         }
+    }
+
+    private var look: FileLook {
+        switch item.info?.kind {
+        case .media, .playlist: item.audioOnly ? .audio : .video
+        case .torrent: .torrent
+        default: item.url.lowercased().hasPrefix("magnet:") ? .torrent : FileLook(name: item.info?.filename ?? item.url)
+        }
+    }
+
+    private var preview: String? {
+        guard SettingsStore.shared.current.proxyURL.isEmpty, let t = item.info?.thumbnail, t.hasPrefix("https://") else { return nil }
+        return t
     }
 
     private var duplicate: some View {
@@ -725,7 +739,7 @@ struct AddTickList: View {
                 .padding(.horizontal, 12).padding(.vertical, 6)
             }
             .frame(height: min(190, CGFloat(rows.count) * 26 + 12))
-            .background(RoundedRectangle(cornerRadius: 6).fill(Ink.soft))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.softer))
         }
     }
 }

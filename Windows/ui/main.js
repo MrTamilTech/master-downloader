@@ -6,6 +6,9 @@ const rows = new Map(); // id -> {el, update, key}
 const speeds = new Map(); // id -> last speeds, one per update (for the bars)
 const netSeen = new Map(); // id -> {at, bytes: {name: n}, speed: {name: n}}
 let filter = "all", query = "", settings = null, nets = [], openId = null, order = "";
+const sel = new Set(); // ticked downloads
+let selMode = false, anchor = null;
+const selecting = () => selMode || sel.size > 0;
 
 const FILTERS = [
   ["all", "Everything", () => true],
@@ -97,7 +100,7 @@ function layout() {
       const size = g.list.reduce((a, j) => a + (j.status === "completed" ? j.total || j.downloaded || 0 : 0), 0);
       const bad = g.list.filter((j) => j.status === "failed" || j.status === "canceled").length, ok = g.list.length - bad;
       const note = g.id ? "" : [ok && plural(ok, "file"), size && fmtBytes(size), bad && `${bad} failed`].filter(Boolean).join(", ");
-      nodes.push(h("div", { class: "group" }, h("h2", {}, g.title), h("span", { class: "dim", id: g.id }, note)));
+      nodes.push(h("div", { class: "group" }, h("h2", {}, g.title), h("span", { class: "dim cut", id: g.id }, note)));
       for (const j of g.list) nodes.push(rowFor(j).el);
     }
     if (!gs.length) nodes.push(emptyView());
@@ -106,6 +109,7 @@ function layout() {
     if (focus && focus !== document.activeElement && main.contains(focus)) focus.focus({ preventScroll: true });
   }
   updateHeader();
+  paintSel();
 }
 function emptyView() {
   if (jobs.size) {
@@ -125,20 +129,13 @@ function emptyView() {
 }
 
 // ---------- rows ----------
-function kindOf(j) {
-  if (j.request?.clips?.length) return "Clip";
-  if (j.request?.playlist_items) return "Playlist";
-  return KIND[j.kind] || "File";
-}
-function doneNote(j) {
-  if (j.status === "failed") return "Failed";
-  if (j.status === "canceled") return "Canceled";
-  if (j.status === "seeding") return "Sharing" + (j.torrent?.upload_speed > 0 ? ", " + fmtSpeed(j.torrent.upload_speed) : "");
-  return [kindOf(j), fmtBytes(j.total || j.downloaded)].filter(Boolean).join(", ");
+function netsOf(x) {
+  const seen = netSeen.get(x.id), per = (x.per_network || []).filter((n) => n[1] > 0);
+  return per.length > 1 ? per.map(([n], i) => ({ color: `var(--m${i % 6})`, name: netName(n), speed: fmtSpeed(seen?.speed[n]) })) : [];
 }
 function rowFor(j) {
   let r = rows.get(j.id);
-  const key = [j.status, openId === j.id, (j.output_paths || []).length].join();
+  const key = [j.status, openId === j.id, (j.output_paths || []).length, !!j.thumbnail, j.folder].join();
   if (!r) { r = { el: h("div", { class: "row", "data-id": j.id }), key: "" }; rows.set(j.id, r); bindRow(r.el, j.id); }
   if (r.key !== key) {
     const had = r.el.contains(document.activeElement);
@@ -150,35 +147,44 @@ function rowFor(j) {
   return r;
 }
 function build(r, j) {
-  const open = openId === j.id, when = new Date(whenOf(j));
-  const time = h("time", { datetime: when.toISOString(), title: when.toLocaleString() }, when.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
-  const body = h("div", {}), attrs = { "data-main": "", "aria-expanded": String(open), onclick: () => toggle(j.id) };
-  let up;
-  if (isNow(j)) {
-    const m = markerRow(false, attrs);
-    body.append(m.el);
-    up = m.update;
-  } else {
-    const name = h("b", { class: "cut" }), note = h("span", { class: j.status === "failed" ? "bad" : "" });
-    const why = h("div", { class: "why pick", hidden: true });
-    body.append(h("button", { type: "button", class: "done", ...attrs }, name, note), why);
-    up = (x) => {
-      name.textContent = x.title || x.url; name.title = name.textContent; note.textContent = doneNote(x);
-      why.hidden = !(x.status === "failed" && x.error); why.textContent = x.error || "";
-    };
-  }
-  let more = null;
-  if (open) { more = details(j); body.append(more.el); }
-  r.el.replaceChildren(time, body);
-  r.update = (x) => { up(x); more?.update(x); };
+  const id = j.id, open = openId === id;
+  const c = jobCard(j, { actions: cardButtons(j), onMain: (e) => cardClick(e, id), onCheck: (on) => pick(id, on), nets: netsOf });
+  $("[data-main]", c.el).setAttribute("aria-expanded", String(open));
+  const more = open ? details(j) : null;
+  if (more) c.el.append(more.el);
+  c.ck.checked = sel.has(id);
+  c.el.classList.toggle("sel", sel.has(id));
+  r.card = c;
+  r.el.replaceChildren(c.el);
+  r.update = (x) => { c.update(x); more?.update(x); };
+}
+/** The visible coloured buttons on a card. */
+function cardButtons(j) {
+  const id = j.id, path = mainPath(j), done = j.status === "completed", out = [];
+  if (["active", "queued"].includes(j.status)) out.push(btn("amber glow", "pause", "Pause", () => act("pause", { id })));
+  if (j.status === "seeding") out.push(btn("amber tint", "pause", "Pause", () => act("pause", { id })));
+  if (j.status === "paused") out.push(btn("green glow", "play", "Resume", () => act("resume", { id })));
+  if (j.status === "failed" || j.status === "canceled") out.push(btn("blue glow", "retry", "Retry", () => act("retry", { id })));
+  if (done && path) out.push(btn("green tint", "open", "Open", () => openFile(j)));
+  if (done || j.status === "seeding") out.push(btn("blue tint", "folder", "Show", () => act("reveal_path", { path: path || j.folder })));
+  out.push(btn("red tint", "trash", "", (e) => removePop([id], e.currentTarget), { "aria-label": "Remove", title: "Remove", "aria-haspopup": "menu" }));
+  return out;
+}
+function cardClick(e, id) {
+  if (e.ctrlKey || e.metaKey) { pick(id, !sel.has(id)); return; }
+  if (e.shiftKey) { range(id); return; }
+  if (selecting()) { pick(id, !sel.has(id)); return; }
+  toggle(id);
 }
 function details(j) {
-  const live = h("div", {}), words = h("div", { class: "words" }, actionsOf(j).filter((a) => a && a !== "-").map((a) => word(a.label, a.run, a.danger ? "bad" : "")));
+  const live = h("div", {}), words = h("div", { class: "words" }, actionsOf(j).filter((a) => a && a !== "-").map((a) => btn(a.danger ? "red tint" : a.icon === "pause" ? "amber tint" : "", a.icon || "file", a.label, a.run)));
   const box = h("div", { class: "more" }, live);
+  const paths = j.output_paths || [];
+  const fact = (k, v, t) => v && [h("dt", { class: "cut", title: t || k }, k), h("dd", { class: "pick" }, v)];
+  const places = () => (paths.length ? [...paths.slice(0, 8).map((p) => fact(p.split(/[\\/]/).pop(), dirOf(p), p)), paths.length > 8 && fact("and more", plural(paths.length - 8, "other file"))] : [fact("Saved in", j.folder)]);
   if (!isNow(j)) {
-    const fact = (k, v) => v && [h("dt", {}, k), h("dd", { class: "pick" }, v)];
-    live.append(h("dl", { class: "facts" }, [fact("Saved in", j.folder), fact("From", j.url), j.output_paths?.length > 1 && fact("Holds", plural(j.output_paths.length, "file")),
-      j.status === "failed" && needsLogin(j.error) && [h("dt", {}, "Try this"), h("dd", {}, word("Download it with the browser button, signed in", () => openSettings("browser")))]].flat()));
+    live.append(h("dl", { class: "facts" }, [...places(), fact("From", j.url),
+      j.status === "failed" && needsLogin(j.error) && [h("dt", {}, "Try this"), h("dd", {}, word("Download it with the browser button, signed in", () => openSettings("browser")))]].flat(2).filter(Boolean)));
     box.append(words);
     return { el: box, update() {} };
   }
@@ -187,7 +193,7 @@ function details(j) {
   live.append(list, h("div", {}, bars, note));
   const files = j.kind === "torrent" ? torrentFiles(j.id) : null;
   if (files) box.append(files.el);
-  box.append(words);
+  box.append(h("dl", { class: "facts", style: "margin-top:12px" }, places().flat().filter(Boolean)), words);
   return {
     el: box,
     update(x) {
@@ -261,9 +267,10 @@ const needsLogin = (e) => /sign.?in|log.?in|private|cookie|members.only|confirm 
 
 function bindRow(el, id) {
   el.addEventListener("contextmenu", (e) => { if (e.target.closest(".pick")) return; e.preventDefault(); showMenu(actionsOf(jobs.get(id)), { x: e.clientX, y: e.clientY }); });
+  // a click on the empty part of a card works like a click on its name
+  el.addEventListener("click", (e) => { if (e.target.closest(".main") && !e.target.closest("button, label, input, a")) cardClick(e, id); });
   el.addEventListener("keydown", (e) => {
     if (!e.target.matches("[data-main]")) return;
-    if (e.key === "Delete") { e.preventDefault(); removeJob(id); }
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (step) { e.preventDefault(); const all = $$("[data-main]"); all[all.indexOf(e.target) + step]?.focus(); }
     if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); const r = e.target.getBoundingClientRect(); showMenu(actionsOf(jobs.get(id)), { x: r.left + 20, y: r.bottom }); }
@@ -293,27 +300,82 @@ function removeJob(id) {
   act("remove", { id, deleteFiles: false });
   next?.focus();
 }
-async function binFile(j) {
-  const many = (j.output_paths || []).length > 1;
-  const yes = await ask(many ? `Move ${j.output_paths.length} files to the Recycle Bin?` : "Move this file to the Recycle Bin?", `${j.title || j.url}\nIt also leaves the list.`, "Move to Recycle Bin");
-  if (yes) act("remove", { id: j.id, deleteFiles: true });
+/** Take several downloads off the list; the files are only touched when deleteFiles is true (Recycle Bin). */
+function removeMany(ids, deleteFiles) {
+  for (const id of ids) { sel.delete(id); act("remove", { id, deleteFiles }); }
+  paintSel();
+}
+const binJobs = (list) => binMany(list, (ids) => removeMany(ids, true));
+const binFile = (j) => binJobs([j]);
+const removePop = (ids, from) => removeMenu(ids.map((id) => jobs.get(id)).filter(Boolean), from, removeMany);
+
+// ---------- selecting ----------
+function pick(id, on) {
+  on ? sel.add(id) : sel.delete(id);
+  anchor = id;
+  paintSel();
+}
+function range(id) {
+  const ids = shown(), a = ids.indexOf(anchor), b = ids.indexOf(id);
+  if (a < 0 || b < 0) { pick(id, true); return; }
+  ids.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => sel.add(x));
+  paintSel();
+}
+const shown = () => $$(".row").map((r) => r.dataset.id).filter((id) => jobs.has(id));
+function clearSel() { sel.clear(); selMode = false; anchor = null; paintSel(); }
+function paintSel() {
+  for (const id of [...sel]) if (!jobs.has(id)) sel.delete(id);
+  for (const [id, r] of rows) if (r.card) { const on = sel.has(id); r.card.ck.checked = on; r.card.el.classList.toggle("sel", on); }
+  const on = selecting(), list = [...sel].map((id) => jobs.get(id)).filter(Boolean), all = shown();
+  $("#normal").hidden = on;
+  $("#selbar").hidden = !on;
+  dress($("#select"), "check", on ? "Done" : "Select");
+  if (!on) return;
+  $("#selN").textContent = `${sel.size} selected`;
+  $("#selSize").textContent = fmtBytes(list.reduce((a, j) => a + (j.total || j.downloaded || 0), 0));
+  const allOn = all.length > 0 && all.every((id) => sel.has(id));
+  $("#selAllBox").checked = allOn;
+  dress($("#selAll"), null, allOn ? "Select none" : "Select all");
+  $("#selOpen").disabled = !list.some((j) => j.status === "completed" && mainPath(j));
+  $("#selShow").disabled = !list.some((j) => mainPath(j) || j.folder);
+  $("#selRemove").disabled = !sel.size;
+  dress($("#selRemove"), "trash", sel.size ? `Remove ${sel.size}` : "Remove");
+}
+function selectAll() { const all = shown(); all.every((id) => sel.has(id)) ? sel.clear() : all.forEach((id) => sel.add(id)); paintSel(); }
+async function openSelected() {
+  const list = [...sel].map((id) => jobs.get(id)).filter((j) => j?.status === "completed" && mainPath(j));
+  if (list.length > 5 && !(await ask(`Open ${list.length} files?`, "They all open at once.", "Open them"))) return;
+  list.forEach(openFile);
+}
+function showSelected() {
+  const paths = new Set([...sel].map((id) => jobs.get(id)).filter(Boolean).map((j) => mainPath(j) || j.folder).filter(Boolean));
+  [...paths].slice(0, 8).forEach((path) => act("reveal_path", { path }));
+}
+/** Icon and words inside a header or dock button; the words hide on narrow windows, the label stays as tooltip and aria-label. */
+function dress(el, ic, label) {
+  if (el.dataset.label === label && el.dataset.ic === String(ic)) return;
+  el.dataset.label = label; el.dataset.ic = String(ic);
+  el.replaceChildren(...[ic && icon(ic), h("span", { class: "w" }, label)].filter(Boolean));
+  el.setAttribute("aria-label", label);
+  if (!el.dataset.tipset && el.title) el.dataset.tipset = "1";
+  if (!el.dataset.tipset) el.title = label;
 }
 /** Everything you can do with a download (the words under an open row and the right-click menu). */
 function actionsOf(j) {
   const id = j.id, path = mainPath(j), done = j.status === "completed";
   return [
-    ["active", "queued", "seeding"].includes(j.status) && { label: "Pause", run: () => act("pause", { id }) },
-    j.status === "paused" && { label: "Resume", run: () => act("resume", { id }) },
-    (j.status === "failed" || j.status === "canceled") && { label: "Retry", run: () => act("retry", { id }) },
-    done && path && { label: "Open", run: () => openFile(j) },
-    { label: "Show in folder", run: () => act("reveal_path", { path: path || j.folder }) },
+    ["active", "queued", "seeding"].includes(j.status) && { icon: "pause", label: "Pause", run: () => act("pause", { id }) },
+    j.status === "paused" && { icon: "play", label: "Resume", run: () => act("resume", { id }) },
+    (j.status === "failed" || j.status === "canceled") && { icon: "retry", label: "Retry", run: () => act("retry", { id }) },
+    done && path && { icon: "open", label: "Open", run: () => openFile(j) },
+    { icon: "folder", label: "Show in folder", run: () => act("reveal_path", { path: path || j.folder }) },
     "-",
-    { label: "Copy link", run: () => copy(j.url, "Link") },
-    path && { label: "Copy file path", run: () => copy(j.output_paths.join("\n"), "Path") },
-    done && { label: "Download again", run: () => act("retry", { id }) },
+    { icon: "link", label: "Copy link", run: () => copy(j.url, "Link") },
+    path && { icon: "file", label: "Copy file path", run: () => copy(j.output_paths.join("\n"), "Path") },
+    done && { icon: "down", label: "Download again", run: () => act("retry", { id }) },
     "-",
-    { label: "Remove from list", run: () => act("remove", { id, deleteFiles: false }) },
-    (path || j.downloaded > 0) && { label: "Delete file", danger: true, run: () => binFile(j) },
+    { icon: "x", label: "Remove from list", run: () => removeMany([id], false) },
+    (path || j.downloaded > 0) && { icon: "trash", label: "Delete file", danger: true, run: () => binFile(j) },
   ];
 }
 function clearMenu() {
@@ -337,7 +399,7 @@ function filterMenu() {
 }
 function setFilter(k) {
   filter = k;
-  $("#show").textContent = "Show: " + filterOf(k)[1].toLowerCase();
+  dress($("#show"), "filter", "Show: " + filterOf(k)[1].toLowerCase());
   layout();
 }
 function setQuery(q) { $("#bar").value = q; query = q.trim().toLowerCase(); layout(); }
@@ -389,6 +451,23 @@ async function reload() {
   layout();
 }
 function wire() {
+  dress($("#nets"), "net", "Networks");
+  dress($("#pauseAll"), "pause", "Pause all");
+  dress($("#resumeAll"), "play", "Resume all");
+  dress($("#clear"), "clear", "Clear");
+  dress($("#folder"), "folder", "Open folder");
+  dress($("#add"), "plus", "Add");
+  dress($("#settings"), "gear", "Settings");
+  dress($("#selOpen"), "open", "Open");
+  dress($("#selShow"), "folder", "Show in folder");
+  dress($("#selDone"), "x", "Done");
+  $("#select").onclick = () => { if (selecting()) clearSel(); else { selMode = true; paintSel(); } };
+  $("#selDone").onclick = clearSel;
+  $("#selAll").onclick = selectAll;
+  $("#selAllBox").onchange = selectAll;
+  $("#selOpen").onclick = openSelected;
+  $("#selShow").onclick = showSelected;
+  $("#selRemove").onclick = (e) => removePop([...sel], e.currentTarget);
   $("#pauseAll").onclick = () => act("pause_all");
   $("#resumeAll").onclick = () => act("resume_all");
   $("#clear").onclick = clearMenu;
@@ -400,7 +479,7 @@ function wire() {
   // it always belongs to the download that was clicked first.
   let first = null;
   $("#list").addEventListener("click", (e) => {
-    if (e.detail < 2) { first = e.target.closest("[data-main]")?.closest(".row").dataset.id; return; }
+    if (e.detail < 2) { first = e.target.closest("button:not([data-main]), label, input, .more") ? null : e.target.closest(".row")?.dataset.id; return; }
     const j = jobs.get(first);
     if (!j) return;
     e.preventDefault();
@@ -419,6 +498,14 @@ function wire() {
     if (await addLinks(urls)) setQuery("");
   });
   addEventListener("keydown", (e) => {
+    const typing = e.target.closest?.("input:not([type=checkbox]), textarea, select");
+    if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]") && selecting()) { e.preventDefault(); clearSel(); return; }
+    if (e.key === "Delete" && !typing && !e.ctrlKey && !e.altKey) {
+      if (sel.size) { e.preventDefault(); removeMany([...sel], false); }
+      else if (e.target.matches?.("[data-main]")) { e.preventDefault(); removeJob(e.target.closest(".row").dataset.id); }
+      return;
+    }
+    if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "a" && !typing) { e.preventDefault(); selMode = true; sel.clear(); shown().forEach((id) => sel.add(id)); paintSel(); return; }
     const k = e.key.toLowerCase(), inField = e.target.closest?.("input:not([type=checkbox]), textarea");
     if (!e.ctrlKey || e.altKey) return;
     if (k === "n") { e.preventDefault(); openAdd([]); }

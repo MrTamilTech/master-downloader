@@ -89,7 +89,7 @@ struct ClipEditorView: View {
             Rule()
             footer.padding(.horizontal, 20).padding(.vertical, 14)
         }
-        .background(Ink.bg)
+        .background(Backdrop())
         .background(ClipKeys(model: model))
         .ignoresSafeArea(edges: .top)
     }
@@ -108,7 +108,7 @@ struct ClipEditorView: View {
 
     private var preview: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 5).fill(hasPicture ? Ink.onMark : hasMessage ? Ink.bg : Ink.soft)
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(hasPicture ? Ink.onMark : hasMessage ? Ink.bg : Ink.soft)
                 .strokeBorder(hasMessage ? Ink.line : .clear)
             if let e = model.error {
                 message { AddTroubleView(raw: e) { model.retry() } }
@@ -121,7 +121,7 @@ struct ClipEditorView: View {
                     }
                 }
             } else if let p = model.player {
-                ClipPlayerSurface(player: p).clipShape(RoundedRectangle(cornerRadius: 5))
+                ClipPlayerSurface(player: p).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .contentShape(Rectangle()).onTapGesture { model.togglePlay() }
                     .accessibilityLabel("Video preview")
                 if !model.previewReady { note("Loading the preview") }
@@ -428,7 +428,7 @@ struct ClipChapterList: View {
         }
         .frame(width: 400)
         .padding(16)
-        .background(Ink.bg)
+        .background(Backdrop(clear: false))
     }
 }
 

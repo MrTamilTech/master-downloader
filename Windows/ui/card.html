@@ -6,13 +6,15 @@
 <link rel="stylesheet" href="style.css">
 <style>
   html, body { height: auto; }
-  #root { position: relative; padding: 14px 16px 18px; }
-  .top { display: flex; justify-content: space-between; gap: 12px; }
-  .top .word { padding: 0; }
+  #root { position: relative; padding: 14px 16px 18px; overflow: hidden; border-radius: 0; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   h1 { font-size: 16px; margin: 3px 0 1px; }
-  .btns { display: flex; gap: 8px; margin-top: 12px; }
-  /* how long the card stays: the marker runs out */
-  .time { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--m0); transform-origin: left; forced-color-adjust: none; }
+  .head { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  .head .mid h1 { font-size: 16px; margin: 0 0 2px; }
+  .red-t { --a: #c40f2e; --b: #ff5a4d; --g: 255 45 75; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .btns .bt { height: 38px; }
+  .time { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: linear-gradient(90deg, #0f45d0, #19b8ff); transform-origin: left; forced-color-adjust: none; }
   @media (prefers-reduced-motion: reduce) { .time { display: none; } }
 </style>
 </head>

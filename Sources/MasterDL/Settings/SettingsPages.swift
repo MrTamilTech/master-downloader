@@ -346,24 +346,31 @@ struct LookPage: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(SettingID.marker.info.title).font(Type.heading).foregroundStyle(Ink.text)
             Text(SettingID.marker.info.note).font(Type.small).foregroundStyle(Ink.dim).padding(.top, 3)
+            Choice(selection: $model.s.colourByType, options: [(true, "By kind of file"), (false, "One colour")]).padding(.top, 12)
             HStack(spacing: 10) {
                 ForEach(Theme.accents, id: \.self) { a in
                     let on = model.s.accent == a
                     Button { model.s.accent = a } label: {
                         Text(a.capitalized).font(on ? Type.heading : Type.body).foregroundStyle(Ink.onMark)
                             .frame(maxWidth: .infinity).frame(height: 34)
-                            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.accent(a)))
+                            .background(Capsule().fill(Theme.accent(a)))
                             .padding(4)
-                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? Ink.text : .clear, lineWidth: 2))
+                            .overlay(Capsule().strokeBorder(on ? Ink.text : .clear, lineWidth: 2))
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
-            .padding(.vertical, 12).padding(.horizontal, -4)
-            MarkerRow(name: "Sample file.zip", trailing: "70%", strokes: zip(Theme.marks(2), [0.5, 0.2]).map { ($0, $1) }).padding(.bottom, 14)
-            Rule()
+            .padding(.vertical, 12).padding(.horizontal, -4).modifier(Dimmed(off: model.s.colourByType))
+            HStack(spacing: 14) {
+                FileTile(.video, size: 40)
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Sample video.mp4").font(Type.heading).foregroundStyle(Ink.text)
+                    GlowBar(value: 0.7, tint: Theme.bar(.video), moving: true).frame(height: 11)
+                }
+            }
+            .padding(.bottom, 4)
         }
-        .padding(.top, 12)
+        .padding(14).card(14).padding(.top, 12).padding(.bottom, 8)
         .anchor(.marker)
         SetRow(.theme) {
             Choice(selection: Binding(get: { model.s.theme }, set: { t in

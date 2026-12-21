@@ -26,6 +26,17 @@
     J({ url: "https://podcasts.example.com/ep142.m4a", kind: "audio", status: "completed", title: "The Changelog, episode 142", site: "podcasts.example.com", total: 48 * MB, downloaded: 48 * MB, output_paths: ["C:\\Users\\Sam\\Downloads\\Music\\The Changelog 142.m4a"] }),
     J({ url: "https://example.com/files/annual-report-2026.pdf", kind: "file", status: "completed", title: "annual-report-2026.pdf", site: "example.com", total: 3.2 * MB, downloaded: 3.2 * MB, output_paths: ["C:\\Users\\Sam\\Downloads\\Documents\\annual-report-2026.pdf"] }),
   ];
+  const thumb = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 70"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2b2a6b"/><stop offset=".6" stop-color="#d9508a"/><stop offset="1" stop-color="#ffb35c"/></linearGradient></defs><rect width="70" height="70" fill="url(#g)"/><circle cx="48" cy="22" r="8" fill="#ffe9b0"/><path d="M0 52L18 32l14 16 12-12 26 24v10H0z" fill="#3a1d58"/></svg>');
+  const D = "C:\\Users\\Sam\\Downloads\\";
+  jobs.push(
+    J({ url: "magnet:?xt=urn:btih:tos", kind: "torrent", status: "seeding", title: "Tears of Steel 1080p", site: "magnet", total: 571 * MB, downloaded: 571 * MB, folder: D + "Torrents", output_paths: [D + "Torrents\\Tears of Steel 1080p"], torrent: { info_hash: "def", peers: 5, upload_speed: 310000, uploaded: 0, files: [] } }),
+    J({ url: "https://example.com/blender-4.5.0-linux-x64.tar.xz", status: "completed", title: "blender-4.5.0-linux-x64.tar.xz", total: 356 * MB, downloaded: 356 * MB, folder: D + "Archives", output_paths: [D + "Archives\\blender-4.5.0-linux-x64.tar.xz"] }),
+    J({ url: "https://example.com/Setup-Master-Downloader-3.0.0.msi", status: "completed", title: "Setup-Master-Downloader-3.0.0.msi", total: 62 * MB, downloaded: 62 * MB, folder: D + "Software", output_paths: [D + "Software\\Setup-Master-Downloader-3.0.0.msi"] }),
+    J({ url: "https://www.youtube.com/watch?v=sintel", kind: "video", status: "completed", title: "Sintel - Open Movie by Blender Foundation, the whole film in 4K with director commentary and all the extras - a very long file name that must truncate", site: "youtube.com", thumbnail: thumb, request: { clips: [{}] }, total: 730 * 1024, downloaded: 730 * 1024, folder: D + "Videos\\Clips", output_paths: [D + "Videos\\Clips\\Sintel clip.mp4"] }),
+    J({ url: "https://example.com/a-really-long-download-name-that-goes-on-and-on-and-on-for-many-many-characters-so-the-card-must-cut-it.bin", status: "active", title: "a-really-long-download-name-that-goes-on-and-on-and-on-for-many-many-characters-so-the-card-must-cut-it.bin", total: 900 * MB, rate: 4 * MB, folder: D + "Some\\Very\\Deep\\Folder\\Structure\\Here" }),
+    J({ url: "https://example.com/gone.zip", status: "failed", title: "gone.zip", error: "The server says this file was not found (404).", site: "example.com" }),
+  );
+  jobs.slice(-6).forEach((j, i) => { if (j.status !== "active") jobs[jobs.indexOf(j)].finished_at = j.created_at = Date.now() - (0.03 + i * 0.01) * 86400000; });
   // finished ones spread over days
   const day = 86400000;
   [[6, 0.02], [7, 0.1], [8, 1.1], [9, 1.2]].forEach(([i, d]) => { jobs[i].finished_at = jobs[i].created_at = Date.now() - d * day; });
@@ -120,10 +131,22 @@
     impl.take_pending_add = () => [{ urls: q.getAll("add"), action: q.get("action") || "", start_at: +q.get("start_at") || null, title: q.get("title") }];
     impl.card_pending = () => (q.get("mode") === "flash" ? { mode: "flash", title: "Big Buck Bunny 4K.mp4", ok: !q.has("bad"), hold: true } : { mode: "link", url: q.get("url") || "https://www.youtube.com/watch?v=aqz-KE-bpKQ", hold: true });
   }
+  // screenshots: ?demo=select (three finished ticked, remove popover open), ?demo=details, ?demo=trash, ?demo=selectmode
+  const demo = new URLSearchParams(location.search).get("demo");
+  if (demo) for (const ev of ["resize", "blur"]) addEventListener(ev, (e) => e.stopImmediatePropagation(), true); // headless captures resize/blur; keep popovers open
+  if (demo) setTimeout(() => {
+    const q = (sel) => document.querySelector(sel), done = [...document.querySelectorAll(".dl:not(.run) input[type=checkbox]")];
+    if (demo === "select") { [0, 1, 3].forEach((i) => done[i]?.click()); done[0]?.scrollIntoView({ block: "center" }); setTimeout(() => q("#selRemove")?.click(), 100); }
+    if (demo === "selectmode") { q("#select")?.click(); }
+    if (demo === "details") q(".dl.run [data-main]")?.click();
+    if (demo === "details2") q(".dl:not(.run) [data-main]")?.click();
+    if (demo === "trash") { const b = document.querySelector(".dl:not(.run) .bt[aria-label=Remove]"); b?.scrollIntoView({ block: "center" }); setTimeout(() => b?.click(), 100); }
+    if (demo === "scroll") document.querySelector("#list")?.scrollTo(0, 99999);
+  }, 900);
   window.MDMock = {
     active: true,
     has: (cmd) => cmd in impl,
-    call: async (cmd, args) => (await impl[cmd](args || {})) ?? null, // null like Tauri
+    call: async (cmd, args) => { (window.__MD_CALLS = window.__MD_CALLS || []).push({ cmd, args }); return (await impl[cmd](args || {})) ?? null; }, // null like Tauri
     on: (evt, cb) => (listeners[evt] = listeners[evt] || []).push(cb),
   };
 })();

@@ -83,7 +83,7 @@ struct CreateTorrentView: View {
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
         }
-        .foregroundStyle(Ink.text).background(Ink.bg)
+        .foregroundStyle(Ink.text).background(Backdrop())
         .frame(width: 520, height: 560)
     }
 

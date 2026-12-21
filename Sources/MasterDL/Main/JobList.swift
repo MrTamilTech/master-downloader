@@ -70,11 +70,17 @@ struct JobList: View {
     /// True only while the page comes up: later (a search that finds something again) the keyboard stays where it is.
     @State private var fresh = true
     @State private var first = FirstClick()
+    @State private var width: CGFloat = 860
 
     var body: some View {
         let groups = JobGroups.make(app.filtered(feed.jobs))
         let ids = groups.flatMap { $0.jobs.map(\.id) }
-        content(groups, ids)
+        VStack(spacing: 0) {
+            if !feed.jobs.isEmpty { FilterLine(width: width) }
+            content(groups, ids).frame(maxHeight: .infinity)
+        }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onReceive(NotificationCenter.default.publisher(for: .pickAll)) { _ in app.picking = true; app.picked.all(ids) }
             .onAppear { DispatchQueue.main.async { fresh = false } }
             // Only rows that can be seen stay picked, also after a filter, a search or another page.
             .onChange(of: ids, initial: true) { _, new in app.picked.keep(new) }
@@ -91,8 +97,8 @@ struct JobList: View {
                             switch l {
                             case .title(let g, let first):
                                 GroupTitle(title: g.title, note: g.note)
-                                    .padding(.leading, JobRow.gutter).padding(.trailing, 20)
-                                    .padding(.top, first ? 16 : 26).padding(.bottom, 9)
+                                    .padding(.horizontal, 24)
+                                    .padding(.top, first ? 8 : 16).padding(.bottom, 9)
                                     .accessibilityAddTraits(.isHeader)
                             case .job(let j): row(j, ids)
                             }
@@ -127,18 +133,19 @@ struct JobList: View {
     }
 
     private func row(_ j: Job, _ ids: [String]) -> some View {
-        let open = app.expanded == j.id
+        let open = app.expanded == j.id, on = app.picked.ids.contains(j.id)
         return VStack(alignment: .leading, spacing: 0) {
-            JobRow(job: j, nets: feed.networks, picked: app.picked.ids.contains(j.id), open: open)
+            JobRow(job: j, nets: feed.networks, picked: on && app.picking, open: open, room: width - 40)
                 .onTapGesture { click(j, ids) }
                 .contextMenu { JobMenu(jobs: targets(j)) }
                 .accessibilityAction(named: open ? "Hide details" : "Show details") { toggle(j.id) }
             if open {
                 ExpandedJob(job: j, nets: JobNets(job: j, live: feed.networks), beat: feed.beat)
-                    .padding(.leading, JobRow.gutter + 12).padding(.trailing, 20).padding(.top, 12).padding(.bottom, 22)
+                    .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 18)
             }
         }
-        .padding(.bottom, 6)
+        .card(18, glow: j.status.isActive ? Theme.bar(FileLook(j)).glow : nil, picked: on && app.picking, marked: on)
+        .padding(.horizontal, 20).padding(.bottom, 10)
     }
 
     /// A right click on a picked row means all picked rows.
@@ -151,6 +158,11 @@ struct JobList: View {
     private func click(_ j: Job, _ ids: [String]) {
         focused = true
         let (count, flags) = Click.now
+        if app.picking || !flags.isEmpty {
+            if !app.picking { app.picking = true; app.expanded = nil }
+            if flags.contains(.shift) { app.picked.click(j.id, in: ids, flags: flags) } else { app.tick(j.id) }
+            return
+        }
         if count > 1, flags.isEmpty {
             // The rows may have moved since the first click: only its own row counts, and it goes back to how it was.
             guard count == 2, first.id == j.id, j.canOpen else { return }
@@ -187,26 +199,71 @@ struct JobList: View {
             if let id = app.picked.move(k.key == .upArrow ? -1 : 1, in: ids, extend: k.modifiers.contains(.shift)) { proxy.scrollTo(id) }
         case .home: if let f = ids.first { app.picked.set(f); proxy.scrollTo(f) }
         case .end: if let l = ids.last { app.picked.set(l); proxy.scrollTo(l) }
+        case .space where app.picking: if let c = app.picked.cursor { app.picked.click(c, in: ids, flags: .command) }
         case .space: guard let only else { return .ignored }; toggle(only)
         case .rightArrow: guard let only else { return .ignored }; app.expanded = only
         case .leftArrow: app.expanded = nil
         case .escape:
-            if app.expanded != nil { app.expanded = nil } else if !app.picked.ids.isEmpty { app.picked.set(nil) } else { return .ignored }
+            if app.picking { app.stopPicking() } else if app.expanded != nil { app.expanded = nil } else if !app.picked.ids.isEmpty { app.picked.set(nil) } else { return .ignored }
         case .return:
             let files = feed.jobs.filter { app.picked.ids.contains($0.id) && $0.canOpen }
             if files.isEmpty, let only { app.expanded = only } else { files.forEach { app.openFile($0) } }
         case .deleteForward: removePicked(ids)
         default:
-            if k.characters == "a", k.modifiers.contains(.command) { app.picked.all(ids) } else { return .ignored }
+            if k.characters == "a", k.modifiers.contains(.command) { app.picking = true; app.picked.all(ids) } else { return .ignored }
         }
         return .handled
     }
 
     private func removePicked(_ ids: [String]) {
-        let gone = app.picked.ids.intersection(ids)
-        guard !typing, !gone.isEmpty else { return }
-        gone.forEach { DownloadManager.shared.remove($0) }
-        app.showToast("Removed \(Say.count(gone.count, "download")) from the list")
+        guard !typing else { return }
+        app.removeFromList(feed.jobs.filter { app.picked.ids.contains($0.id) && ids.contains($0.id) })
+    }
+}
+
+/// Over the list: one button per kind of file that is in it, what to show, and choosing several.
+struct FilterLine: View {
+    @EnvironmentObject var feed: WindowFeed
+    @EnvironmentObject var app: AppModel
+    var width: CGFloat
+
+    var body: some View {
+        let count = Dictionary(grouping: feed.jobs, by: { FileLook($0) }).mapValues(\.count)
+        HStack(spacing: 10) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    chip(.all, "All", feed.jobs.count, nil)
+                    ForEach(FileLook.allCases) { l in if let n = count[l] { chip(.look(l), l.title, n, l.tint) } }
+                }
+                .padding(.horizontal, 20).padding(.vertical, 7)
+            }
+            .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.96), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+            HStack(spacing: 8) {
+                ShowMenu(words: width > 1000)
+                if app.picking { Button("Done") { app.stopPicking() }.buttonStyle(.glass()) }
+                else { Button { app.expanded = nil; app.picked.set(nil); app.picking = true } label: { Label("Select", systemImage: "checkmark") }.buttonStyle(.glass(.blue)) }
+                if width > 1000, !app.picking { Button("Clear finished") { app.clearFinished() }.buttonStyle(.glass()).help("Takes finished downloads off the list. The files stay") }
+            }
+            .fixedSize().padding(.trailing, 20)
+        }
+        .frame(height: 46)
+    }
+
+    private func chip(_ f: ShowFilter, _ title: String, _ n: Int, _ t: Tint?) -> some View {
+        let on = app.filter == f
+        return Button { app.filter = on ? .all : f } label: {
+            HStack(spacing: 7) {
+                if let t { Circle().fill(t.fill).frame(width: 9, height: 9).shadow(color: t.glow.opacity(0.9), radius: 4) }
+                Text(title).fontWeight(on ? .semibold : .medium).foregroundStyle(Ink.text)
+                Text("\(n)").foregroundStyle(Ink.dim).monospacedDigit()
+            }
+            .font(Type.body).lineLimit(1).fixedSize()
+            .padding(.horizontal, 12).frame(height: 30)
+            .background { Capsule().fill(on ? Ink.raise : Ink.soft.opacity(0.75)).shadow(color: .black.opacity(on ? 0.14 : 0), radius: 4, y: 2) }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

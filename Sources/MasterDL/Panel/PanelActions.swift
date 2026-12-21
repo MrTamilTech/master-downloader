@@ -150,6 +150,12 @@ enum PanelActions {
         DownloadManager.shared.remove(job.id, deleteFiles: true)
     }
 
+    static func trash(_ jobs: [Job]) {
+        guard jobs.count != 1 else { trash(jobs[0]); return }
+        guard !jobs.isEmpty, ask("Move the files of \(jobs.count) downloads to the Trash?", "They are removed from the list too. You can put the files back from the Trash.", button: "Move to Trash") else { return }
+        jobs.forEach { DownloadManager.shared.remove($0.id, deleteFiles: true) }
+    }
+
     static func clearCopied() {
         let n = ClipboardHistory.shared.items.filter { !$0.pinned }.count
         guard n > 0 else { return }

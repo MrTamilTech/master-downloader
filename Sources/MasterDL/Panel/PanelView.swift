@@ -44,14 +44,13 @@ struct PanelView: View {
                     DispatchQueue.main.async { reader.scrollTo(s, anchor: .top) }
                 }
             }
-            Rule()
-            PanelFooter()
+            if model.picking { PickedFooter(model: model) } else { PanelFooter() }
         }
         .frame(width: MenuPanel.width)
         .fixedSize(horizontal: false, vertical: true)
-        .floatingPaper()
+        .floatingGlass(24)
         .overlay {
-            if model.dropping { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.mark, lineWidth: 3).allowsHitTesting(false) }
+            if model.dropping { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Tint.blue.fill, lineWidth: 3).allowsHitTesting(false) }
         }
         .onDrop(of: PanelDrop.types, isTargeted: $model.dropping) { PanelDrop.take($0, onShelf: false) }
         .onExitCommand { MenuPanel.shared.close() }
@@ -65,16 +64,19 @@ struct PanelView: View {
         let m = DownloadManager.shared
         let canPause = list.contains { ($0.status.isActive && $0.status != .seeding) || $0.status == .queued }
         let canResume = list.contains { $0.status == .paused || $0.status == .failed }
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+        return HStack(spacing: 9) {
             Text(model.speed > 0 ? Format.speed(model.speed) : active > 0 ? "Starting" : "Nothing running")
                 .font(Type.title).monospacedDigit().foregroundStyle(Ink.text).lineLimit(1).fixedSize()
             Text(Self.count(list)).font(Type.body).monospacedDigit().foregroundStyle(Ink.dim).lineLimit(1)
             Spacer(minLength: 0)
-            clearing
-            if canPause {
-                Button("Pause all") { m.pauseAll() }.buttonStyle(.inkText).fixedSize()
-            } else if canResume {
-                Button("Resume all") { m.resumeAll() }.buttonStyle(.inkText).fixedSize()
+            if model.picking {
+                Button("Select all") { model.picked = Set(model.jobs.map(\.id)) }.buttonStyle(.glass(size: 30)).fixedSize()
+                Button("Done") { model.picking = false }.buttonStyle(.glass(size: 30)).fixedSize()
+            } else {
+                clearing
+                if !model.jobs.isEmpty { Button { model.picking = true } label: { Label("Select", systemImage: "checkmark") }.buttonStyle(.glass(.blue, size: 30)).fixedSize() }
+                if canPause { IconButton("pause.fill", "Pause all", .glowRound(.amber, size: 30)) { m.pauseAll() } }
+                else if canResume { IconButton("play.fill", "Resume all", .glowRound(.green, size: 30)) { m.resumeAll() } }
             }
         }
         .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
@@ -125,9 +127,9 @@ struct PanelView: View {
             Text(model.dropping ? "Drop to download" : "Copy a link, or drop one here.")
                 .font(Type.body).foregroundStyle(Ink.dim).padding(.horizontal, 4)
         } else {
-            LazyVStack(spacing: 4) {
-                ForEach(list.prefix(20)) { RunningRow(job: $0) }
-                if list.count > 20 {
+            LazyVStack(spacing: 8) {
+                ForEach(list.prefix(model.picking ? 200 : 20)) { RunningRow(job: $0, model: model) }
+                if list.count > 20, !model.picking {
                     Button("\(list.count - 20) more in the window") { PanelActions.openWindow() }.buttonStyle(QuietWord()).padding(.top, 4)
                 }
             }
@@ -136,10 +138,10 @@ struct PanelView: View {
 
     private func justFinished(_ list: [Job]) -> some View {
         let few = MenuPanel.isMedium ? 6 : 3
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 8) {
             GroupTitle(title: "Just finished", note: "Drag out, or click to open").padding(.horizontal, 4).padding(.bottom, 2)
-            ForEach(list.prefix(allFinished ? 20 : few)) { FinishedRow(job: $0) }
-            MoreLine(total: min(20, list.count), few: few, all: $allFinished)
+            ForEach(list.prefix(model.picking ? 200 : allFinished ? 20 : few)) { FinishedRow(job: $0, model: model) }
+            if !model.picking { MoreLine(total: min(20, list.count), few: few, all: $allFinished) }
         }
     }
 }
@@ -170,11 +172,11 @@ private struct RowWords: ViewModifier {
                 .fixedSize()
                 .padding(.leading, 10).padding(.trailing, 8)
                 .frame(maxHeight: .infinity)
-                .background(Ink.soft)
+                .background(Capsule().fill(Ink.bg).padding(.vertical, 3))
                 .opacity(on ? 1 : 0)
             }
-            .background(on ? Ink.soft : .clear)
-            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .background(Ink.soft)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .contentShape(Rectangle())
             .onHover { hover = $0 }
             .accessibilityActions { ForEach(Array(words.enumerated()), id: \.offset) { _, w in Button(w.title) { w.run() } } }
@@ -197,7 +199,7 @@ private struct PlainRow: View {
             Text(note).font(Type.body).monospacedDigit().foregroundStyle(Ink.dim).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 8)
-        .frame(height: 32)
+        .frame(height: 34)
         .modifier(RowWords(words: words))
         .onTapGesture { tap() }
         .focusable(interactions: .activate)
@@ -231,63 +233,139 @@ struct QuietWord: ButtonStyle {
     }
 }
 
-private struct RunningRow: View {
+/// The card of a download in the panel: tick box while choosing, picture, name, one line, buttons.
+private struct PanelCard<Line: View, Acts: View>: View {
     let job: Job
+    @ObservedObject var model: PanelModel
+    var tap: @MainActor () -> Void
+    @ViewBuilder var line: Line
+    @ViewBuilder var acts: Acts
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            MarkerRow(name: job.title, trailing: PanelText.status(job), strokes: JobNets(job: job, live: DownloadManager.shared.networks).strokes, compact: true)
-                .modifier(RowWords(words: words))
-                .onDrag { NSItemProvider(object: job.outputPath.map { URL(fileURLWithPath: $0) as NSURL } ?? job.url as NSString) }
-                .help(PanelText.tip(job))
-            if job.status == .failed, let e = job.error {
-                Text(e).font(Type.small).foregroundStyle(Ink.bad).lineLimit(3).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.bottom, 4)
+        let on = model.picked.contains(job.id)
+        HStack(spacing: 11) {
+            if model.picking { Tick(on: on) }
+            FileTile(job: job, size: 42)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(job.title).font(Type.heading).foregroundStyle(Ink.text).lineLimit(1).truncationMode(.middle)
+                line
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !model.picking { HStack(spacing: 6) { acts } }
         }
+        .padding(.horizontal, 11).padding(.vertical, 10)
+        .card(16, glow: job.status.isActive ? Theme.bar(FileLook(job)).glow : nil, picked: on)
+        .contentShape(Rectangle())
+        .onTapGesture { press() }
+        .focusable(interactions: .activate)
+        .onKeyPress(keys: [.return, .space]) { _ in press(); return .handled }
+        .onDrag { NSItemProvider(object: job.outputPath.map { URL(fileURLWithPath: $0) as NSURL } ?? job.url as NSString) }
+        .help(PanelText.tip(job))
         .contextMenu { PanelJobMenu(job: job) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(job.title)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityAction { press() }
     }
 
-    private var words: [RowWord] {
-        let m = DownloadManager.shared
-        var w: [RowWord] = []
-        switch job.status {
-        case .downloading, .queued, .probing, .seeding, .processing: w.append(RowWord(title: "Pause") { m.pause(job.id) })
-        case .paused, .scheduled: w.append(RowWord(title: "Resume") { m.resume(job.id) })
-        case .failed: w.append(RowWord(title: "Try again") { m.retry(job.id) })
-        case .choosing: w.append(RowWord(title: "Choose files") { PanelActions.openWindow(select: job.id) })
-        default: break
+    private func press() {
+        guard model.picking else { tap(); return }
+        if model.picked.remove(job.id) == nil { model.picked.insert(job.id) }
+    }
+}
+
+/// How to remove, as a menu: the panel stays open under it.
+private struct PanelRemove: View {
+    let job: Job
+    var body: some View {
+        Menu {
+            Button("Remove from list") { DownloadManager.shared.remove(job.id) }
+            Button("Remove and move file to Trash…") { PanelActions.trash(job) }
+        } label: { Image(systemName: "trash") }
+        .menuStyle(.button).buttonStyle(.glassRound(.red, size: 30)).menuIndicator(.hidden).fixedSize()
+        .help("Remove").accessibilityLabel("Remove")
+    }
+}
+
+private struct RunningRow: View {
+    let job: Job
+    let model: PanelModel
+
+    var body: some View {
+        let m = DownloadManager.shared, run = job.status.isActive, known = (job.totalBytes ?? 0) > 0
+        PanelCard(job: job, model: model, tap: { PanelActions.openWindow(select: job.id) }) {
+            GlowBar(value: job.progress, tint: Theme.bar(FileLook(job)), moving: run, unknown: run && !known, dull: !run).frame(height: 9).accessibilityHidden(true)
+            HStack(spacing: 8) {
+                Text(PanelText.status(job)).foregroundStyle(job.status == .failed ? Ink.bad : Ink.text).fontWeight(.medium)
+                if job.status == .downloading, job.speed > 0, !PanelText.status(job).contains("/s") { Text(Format.speed(job.speed)).foregroundStyle(Ink.dim).fixedSize() }
+                Spacer(minLength: 0)
+                FolderChip(job: job).layoutPriority(-1)
+            }
+            .font(Type.small).monospacedDigit().lineLimit(1)
+            if job.status == .failed, let e = job.error {
+                Text(e).font(Type.small).foregroundStyle(Ink.bad).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            }
+        } acts: {
+            switch job.status {
+            case .downloading, .queued, .probing, .seeding, .processing: IconButton("pause.fill", "Pause", .glowRound(.amber, size: 30)) { m.pause(job.id) }
+            case .paused, .scheduled: IconButton("play.fill", "Resume", .glowRound(.green, size: 30)) { m.resume(job.id) }
+            case .failed: IconButton("arrow.clockwise", "Try again", .glowRound(.green, size: 30)) { m.retry(job.id) }
+            case .choosing: IconButton("checklist", "Choose files", .glowRound(.blue, size: 30)) { PanelActions.openWindow(select: job.id) }
+            default: EmptyView()
+            }
+            PanelRemove(job: job)
         }
-        w.append(RowWord(title: "Show in Finder") { AppModel.shared.reveal(job) })
-        if !job.status.isActive { w.append(RowWord(title: "Remove", help: "Remove from the list. The file stays") { m.remove(job.id) }) }
-        return w
     }
 }
 
 private struct FinishedRow: View {
     let job: Job
+    let model: PanelModel
     @State private var copied = false
 
     var body: some View {
-        PlainRow(name: job.title, note: job.status == .canceled ? "Canceled" : job.totalBytes.map { $0 > 1000 ? Format.bytes($0) : "Done" } ?? "Done", words: words) {
-            if let p = job.outputPath { PanelActions.open(p) } else { AppModel.shared.reveal(job) }
+        PanelCard(job: job, model: model, tap: open) {
+            HStack(spacing: 8) {
+                Text(job.status == .canceled ? "Canceled" : job.size.map { $0 > 1000 ? Format.bytes($0) : "Done" } ?? "Done").foregroundStyle(Ink.dim).fixedSize()
+                FolderChip(job: job)
+            }
+            .font(Type.small).monospacedDigit().lineLimit(1)
+        } acts: {
+            if let p = job.outputPath {
+                IconButton(copied ? "checkmark" : "doc.on.doc", "Copy the file, then paste it in Finder or any app", .glassRound(size: 30)) {
+                    PanelActions.copyFiles([p])
+                    copied = true
+                    Task { try? await Task.sleep(for: .seconds(1.2)); copied = false }
+                }
+                IconButton("arrow.up.forward.app", "Open", .glassRound(.green, size: 30)) { open() }
+            }
+            IconButton("folder", "Show in Finder", .glassRound(.blue, size: 30)) { AppModel.shared.reveal(job) }
+            PanelRemove(job: job)
         }
-        .onDrag { NSItemProvider(object: job.outputPath.map { URL(fileURLWithPath: $0) as NSURL } ?? job.url as NSString) }
-        .help(job.title)
-        .contextMenu { PanelJobMenu(job: job) }
     }
 
-    private var words: [RowWord] {
-        var w: [RowWord] = []
-        if let p = job.outputPath {
-            w.append(RowWord(title: copied ? "Copied" : "Copy", help: "Copy the file, then paste it in Finder or any app") {
-                PanelActions.copyFiles([p])
-                copied = true
-                Task { try? await Task.sleep(for: .seconds(1.2)); copied = false }
-            })
+    private func open() { if let p = job.outputPath { PanelActions.open(p) } else { AppModel.shared.reveal(job) } }
+}
+
+/// Takes the place of the footer while downloads are being chosen.
+private struct PickedFooter: View {
+    @ObservedObject var model: PanelModel
+    var body: some View {
+        let jobs = model.jobs.filter { model.picked.contains($0.id) }
+        let size = jobs.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
+        HStack(spacing: 9) {
+            Text(jobs.isEmpty ? "Tick what you want to remove" : "\(jobs.count) selected").font(Type.name).foregroundStyle(Ink.text)
+            if size > 0 { Text(Format.bytes(size)).font(Type.body).foregroundStyle(Ink.dim) }
+            Spacer(minLength: 0)
+            Menu {
+                Button("Remove from list") { model.removePicked() }
+                Button(jobs.count > 1 ? "Remove and move files to Trash…" : "Remove and move file to Trash…") { PanelActions.trash(jobs) }
+            } label: { Label(jobs.isEmpty ? "Remove" : "Remove \(jobs.count)", systemImage: "trash") }
+            .menuStyle(.button).buttonStyle(.glow(.red, size: 38)).menuIndicator(.hidden).fixedSize()
+            .disabled(jobs.isEmpty)
         }
-        w.append(RowWord(title: "Show in Finder") { AppModel.shared.reveal(job) })
-        w.append(RowWord(title: "Remove", help: "Remove from the list. The file stays") { DownloadManager.shared.remove(job.id) })
-        return w
+        .monospacedDigit()
+        .padding(.horizontal, 16).padding(.bottom, 12).padding(.top, 8)
     }
 }
 
@@ -423,7 +501,7 @@ private struct CopiedPicture: View {
             if let image { Image(decorative: image, scale: 2).resizable().aspectRatio(contentMode: .fill) }
         }
         .frame(width: 38, height: 24)
-        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .task(id: path) {
             let p = path
             image = await Task.detached {
@@ -469,7 +547,7 @@ private struct ShelfSection: View {
             if !asked { MoreLine(total: shelf.files.count, few: few, all: $all) }
         }
         .contentShape(Rectangle())
-        .background { if over { RoundedRectangle(cornerRadius: 6).fill(Theme.mark.opacity(0.35)).padding(-6) } }
+        .background { if over { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Tint.blue.glow.opacity(0.25)).padding(-6) } }
         .onDrop(of: PanelDrop.types, isTargeted: $over) { PanelDrop.take($0, onShelf: true) }
     }
 }
@@ -511,7 +589,10 @@ private struct PanelFooter: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            TextField("Paste a link", text: $text).textFieldStyle(.plain).font(Type.body).foregroundStyle(Ink.text)
+            TextField("", text: $text).textFieldStyle(.plain).font(Type.body).foregroundStyle(Ink.text)
+                .background(alignment: .leading) {
+                    if text.isEmpty { Text("Paste a link").font(Type.body).foregroundStyle(Ink.dim).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true) }
+                }
                 .onSubmit(add)
                 .onChange(of: text) { wrong = false }
                 .accessibilityLabel("Paste a link")
@@ -524,9 +605,11 @@ private struct PanelFooter: View {
             }
             Button("Settings") { PanelActions.openSettings() }.buttonStyle(QuietWord()).fixedSize()
             Button("Quit") { AppQuit.now() }.buttonStyle(QuietWord()).fixedSize().help("Stop all downloads and quit")
-            Button("Open window") { PanelActions.openWindow() }.buttonStyle(.inkText).fixedSize()
+            Button("Open window") { PanelActions.openWindow() }.buttonStyle(.glow(.blue, size: 30)).fixedSize()
         }
-        .padding(.horizontal, 16).frame(height: 46)
+        .padding(.leading, 14).padding(.trailing, 5).frame(height: 40)
+        .background(Capsule().fill(Ink.soft)).modifier(Rim(radius: 20))
+        .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 8)
     }
 
     private func add() {

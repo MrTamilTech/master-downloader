@@ -12,7 +12,7 @@ private struct SettingAnchor: ViewModifier {
     func body(content: Content) -> some View {
         let on = nav.flash == id
         content
-            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.mark.opacity(on ? (scheme == .dark ? 0.28 : 0.45) : 0)).padding(.horizontal, -10).padding(.bottom, 1))
+            .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(Tint.blue.glow.opacity(on ? (scheme == .dark ? 0.5 : 0.35) : 0)).padding(.horizontal, -4).padding(.top, -4).padding(.bottom, 4))
             .animation(.easeOut(duration: 0.3), value: on)
             .id(id)
     }

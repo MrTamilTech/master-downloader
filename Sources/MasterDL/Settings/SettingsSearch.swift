@@ -206,7 +206,7 @@ enum SettingID: String, CaseIterable, Identifiable {
         case .keyPaste: .init(.shortcuts, HotKeyAction.pasteLink.title, HotKeyAction.pasteLink.detail, "hotkey keyboard global clipboard quick add")
         case .keyOpen: .init(.shortcuts, HotKeyAction.openApp.title, HotKeyAction.openApp.detail, "hotkey keyboard global window")
 
-        case .marker: .init(.look, "Marker colour", "The stroke that shows progress. Extra networks use the next colours", "accent color tint yellow lime mint sky peach lilac highlighter")
+        case .marker: .init(.look, "Bar colours", "The bar that shows progress: a colour for each kind of file, or one colour for all", "accent color tint yellow lime mint sky peach lilac highlighter")
         case .theme: .init(.look, "Light or dark", "", "theme appearance mode system")
         }
     }

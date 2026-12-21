@@ -18,7 +18,7 @@ function draw() {
   $("#count").textContent = [act_.length && `${act_.length} running`, waiting && `${waiting} waiting`].filter(Boolean).join(", ");
   const b = $("#all"), pause = now.some((j) => j.status !== "paused");
   b.hidden = !now.length;
-  b.textContent = pause ? "Pause all" : "Resume all";
+  b.replaceChildren(icon(pause ? "pause" : "play"), h("span", {}, pause ? "Pause all" : "Resume all"));
   b.onclick = () => act(pause ? "pause_all" : "resume_all");
 
   const next = JSON.stringify([now.map((j) => [j.id, j.status]), done.map((j) => [j.id, j.title]), links]);
@@ -26,27 +26,32 @@ function draw() {
     key = next;
     const had = document.activeElement?.dataset?.k;
     run = new Map();
+    const trash = (j) => btn("red tint", "trash", "", (e) => removeMenu([jobs.get(j.id) || j], e.currentTarget, removeIds), { "aria-label": "Remove", title: "Remove", "aria-haspopup": "menu" });
     const out = now.slice(0, MAX).map((j) => {
-      const m = markerRow(true, { "data-k": "row" + j.id, onclick: () => call("show_main_window", { id: j.id }) });
-      run.set(j.id, m);
-      const paused = j.status === "paused";
-      return h("div", { class: "run" }, m.el, h("button", { type: "button", class: "act", "data-k": "act" + j.id, onclick: () => act(paused ? "resume" : "pause", { id: j.id }) }, paused ? "Resume" : "Pause"));
+      const paused = j.status === "paused", id = j.id;
+      const c = jobCard(j, { onMain: () => call("show_main_window", { id }), actions: [
+        paused ? btn("green glow", "play", "Resume", () => act("resume", { id })) : btn("amber glow", "pause", "Pause", () => act("pause", { id })),
+        trash(j)] });
+      run.set(id, c);
+      return c.el;
     });
     if (now.length > MAX) out.push(h("div", { class: "more" }, word(`${now.length - MAX} more`, () => call("show_main_window"), "dim")));
-    if (done.length) out.push(h("div", { class: "sec" }, h("h2", {}, "Just finished"), h("span", { class: "dim" }, "Click to open")), ...done.map((j) => h("div", { class: "item" },
-      h("button", { type: "button", class: "cut", title: j.title, "data-k": "file" + j.id, onclick: () => openFile(j) }, j.title || j.url),
-      h("span", { class: "dim" }, fmtBytes(j.total || j.downloaded)),
-      word("Folder", () => { act("reveal_path", { path: j.output_paths[0] }); }, "dim", { "aria-label": "Show in folder", "data-k": "dir" + j.id }))));
+    if (done.length) out.push(h("div", { class: "sec" }, h("h2", {}, "Just finished"), h("span", { class: "dim" }, "Click to open")), ...done.map((j) => {
+      const c = jobCard(j, { onMain: () => openFile(j), actions: [btn("green tint", "open", "Open", () => openFile(j)), btn("blue tint", "folder", "Show in folder", () => act("reveal_path", { path: j.output_paths[0] })), trash(j)] });
+      c.update(j);
+      return c.el;
+    }));
     if (links.length) out.push(h("div", { class: "sec" }, h("h2", {}, "Copied links"), word("Forget them", async () => { await call("clear_copied_links"); links = []; draw(); }, "dim")), ...links.slice(0, 3).map((u) => h("div", { class: "item" },
       h("button", { type: "button", class: "cut", title: u, "data-k": "opt" + u, onclick: () => call("open_add_window", { urls: [u], action: "" }) }, u.replace(/^https?:\/\/(www\.)?/, "")),
-      word("Get", () => get([u]), "dim", { "aria-label": "Download this link", "data-k": "get" + u }))));
+      btn("blue glow", "down", "Get", () => get([u]), { title: "Download this link", "data-k": "get" + u }))));
     if (!out.length) out.push(h("p", { class: "none dim" }, "Paste a link below, or copy one in any app."));
     $("#body").replaceChildren(...out);
     if (had) $$("[data-k]").find((x) => x.dataset.k === had)?.focus();
     fit();
   }
-  for (const [id, m] of run) m.update(jobs.get(id));
+  for (const [id, c] of run) if (jobs.has(id)) c.update(jobs.get(id));
 }
+function removeIds(ids, deleteFiles) { for (const id of ids) act("remove", { id, deleteFiles }); }
 async function openFile(j) { try { await call("open_path", { path: j.output_paths[0] }); } catch { toast("The file can't be opened. It may have been moved or deleted."); } }
 async function get(urls) {
   try { await call("add", { req: { urls } }); links = links.filter((l) => !urls.includes(l)); draw(); return true; }

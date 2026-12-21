@@ -169,7 +169,7 @@ struct ShortcutRecorder: View {
             Text(recording ? "Press the keys" : (combo?.display ?? "Not set"))
                 .font(Type.heading).foregroundStyle(recording ? Ink.onMark : combo == nil ? Ink.dim : Ink.text)
                 .frame(minWidth: 92).padding(.horizontal, 10).frame(height: 30)
-                .background(RoundedRectangle(cornerRadius: 6).fill(recording ? Theme.mark : Ink.soft))
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(recording ? Theme.mark : Ink.softer))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

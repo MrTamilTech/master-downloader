@@ -18,7 +18,7 @@ struct StatsPage: View {
                     }
                     .frame(maxWidth: 520, alignment: .leading)
                 } else {
-                    Flow(gap: 56, line: 16) {
+                    Flow(gap: 12, line: 12) {
                         fact("All time", Format.bytes(t.allBytes), Say.count(t.allCount, "download"))
                         fact("This month", Format.bytes(t.monthBytes), Say.count(t.monthCount, "download"))
                         fact("Average speed", t.averageSpeed > 0 ? Format.speed(t.averageSpeed) : "Not known yet", "while downloading")
@@ -45,6 +45,8 @@ struct StatsPage: View {
             Text(v).font(Type.title).monospacedDigit()
             Text(sub).font(Type.small).foregroundStyle(Ink.dim).monospacedDigit()
         }
+        .padding(.horizontal, 18).padding(.vertical, 13).frame(minWidth: 170, alignment: .leading)
+        .card(18)
         .accessibilityElement(children: .combine)
     }
 
@@ -64,7 +66,7 @@ struct StatsPage: View {
                 ForEach(Array(all.enumerated()), id: \.offset) { i, d in
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        RoundedRectangle(cornerRadius: 1.5).fill(sums[i] > 0 ? Ink.text : Ink.softer)
+                        RoundedRectangle(cornerRadius: 3).fill(sums[i] > 0 ? AnyShapeStyle(LinearGradient(colors: [Color(nsColor: NSColor(hex: Tint.sky.b)), Tint.sky.glow], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Ink.softer))
                             .frame(height: sums[i] > 0 ? max(3, 120 * CGFloat(Double(sums[i]) / Double(top))) : 2)
                     }
                     .frame(maxWidth: .infinity).contentShape(Rectangle())

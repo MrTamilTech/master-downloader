@@ -125,6 +125,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // Info.plist starts us without the allocator's cache of large blocks, which held over 100 MB after a
         // fast download. Helper programs such as ffmpeg keep the normal behaviour.
         unsetenv("MallocLargeCache")
+        // With a mouse, macOS draws a solid white track beside every list, which cuts through the glass.
+        // Thin bars that show while scrolling, unless the person asked for them always.
+        if UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleShowScrollBars"] as? String != "Always" {
+            UserDefaults.standard.set("WhenScrolling", forKey: "AppleShowScrollBars")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "AppleShowScrollBars")
+        }
         // The bundled OpenSSL looks for root certificates in Homebrew's folder, which most Macs do not have:
         // clips and https trackers would fail there. macOS keeps its own list here.
         setenv("SSL_CERT_FILE", "/etc/ssl/cert.pem", 0)

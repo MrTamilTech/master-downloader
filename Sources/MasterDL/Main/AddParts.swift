@@ -4,16 +4,16 @@ import SwiftUI
 
 // Small parts shared by the Add sheet and the clip editor.
 
-/// Square tick box in the app's own ink.
+/// Tick box with words.
 struct AddCheck: ToggleStyle {
     func makeBody(configuration c: Configuration) -> some View {
         Button { c.isOn.toggle() } label: {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
-                RoundedRectangle(cornerRadius: 4).fill(c.isOn ? Theme.mark : Ink.bg)
-                    .strokeBorder(c.isOn ? Ink.onMark.opacity(0.25) : Ink.dim.opacity(0.6))
-                    .frame(width: 16, height: 16)
+                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(c.isOn ? AnyShapeStyle(Tint.blue.fill) : AnyShapeStyle(Ink.soft))
+                    .strokeBorder(c.isOn ? .clear : Ink.dim.opacity(0.65))
+                    .frame(width: 17, height: 17)
                     .overlay {
-                        if c.isOn { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.onMark) }
+                        if c.isOn { Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white) }
                     }
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
                 c.label

@@ -11,7 +11,7 @@ struct MainView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopLine().background(Ink.bg).zIndex(1)
+            TopLine().zIndex(1)
             Group {
                 switch app.page {
                 case .downloads: JobList()
@@ -20,15 +20,21 @@ struct MainView: View {
                 case .stats: StatsPage()
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 76) }      // the bar floats over the end of a page
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .id(accentName)        // a new marker colour redraws the page
-            .overlay(alignment: .bottom) { toast }
-            CommandBar()
+            .overlay(alignment: .bottom) {
+                VStack(spacing: 0) {
+                    toast
+                    Group { if app.picking, app.page == .downloads { SelectionBar() } else { CommandBar() } }
+                        .padding(.horizontal, 16).padding(.bottom, 14)
+                }
+            }
         }
         .ignoresSafeArea(.container, edges: .top)
-        .background(Ink.bg.ignoresSafeArea())
-        .tint(Ink.text)
+        .background(Backdrop().ignoresSafeArea())
+        .tint(Tint.blue.glow)
         .sheet(item: $app.addRequest) { req in
             AddSheet(initial: req.text)
                 .environmentObject(DownloadManager.shared)
@@ -46,8 +52,8 @@ struct MainView: View {
                 }
                 .foregroundStyle(Ink.text)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Ink.bg)
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.mark, lineWidth: 6).padding(14))
+                .background(Backdrop(clear: false).opacity(0.94))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Tint.blue.fill, lineWidth: 5).padding(14))
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
             }
@@ -65,7 +71,7 @@ struct MainView: View {
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 9)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Ink.text))
+            .background(Capsule().fill(Ink.text))
             .padding(.horizontal, 20).padding(.bottom, 12)
         }
     }
@@ -115,21 +121,25 @@ struct TopLine: View {
     @State private var width: CGFloat = 860
 
     var body: some View {
-        HStack(spacing: 22) {
-            ForEach(Page.allCases) { p in
-                let on = app.page == p
-                Button { app.page = p } label: {
-                    Text(p.title).font(on ? Type.heading : Type.body).foregroundStyle(on ? Ink.text : Ink.dim)
-                        .padding(.vertical, 5)
-                        .overlay(alignment: .bottom) { if on { Rectangle().fill(Ink.text).frame(height: 2) } }
-                        .contentShape(Rectangle())
+        HStack(spacing: 12) {
+            HStack(spacing: 2) {
+                ForEach(Page.allCases) { p in
+                    let on = app.page == p
+                    Button { app.page = p } label: {
+                        Text(p.title).font(on ? Type.heading : Type.body).foregroundStyle(on ? Ink.text : Ink.dim)
+                            .padding(.horizontal, width > 760 ? 13 : 9).frame(height: 28)
+                            .background { if on { Capsule().fill(Ink.raise).shadow(color: .black.opacity(0.16), radius: 4, y: 1) } }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
             }
+            .padding(3).background(Capsule().fill(Ink.softer))
             Spacer(minLength: 0)
             if feed.speed > 0 {
-                Text(Format.speed(feed.speed)).font(Type.heading).foregroundStyle(Ink.text).monospacedDigit()
+                if width >= 860 { SpeedLine(values: feed.recent).frame(width: 74, height: 24) }
+                Text(Format.speed(feed.speed)).font(.system(size: 17, weight: .bold)).foregroundStyle(Ink.text).monospacedDigit()
                     .help(feed.limit > 0 ? "Total download speed, limited to \(Format.limit(feed.limit))" : "Total download speed")
             }
             if feed.limit > 0, width >= 760 {
@@ -137,9 +147,9 @@ struct TopLine: View {
                     .help("No more than this for all downloads together. Change it under More.")
             }
             if feed.jobs.contains(where: \.canPause) {
-                word("Pause all") { DownloadManager.shared.pauseAll() }
+                WordOrIcon(symbol: "pause.fill", title: "Pause all", words: width >= 760, tint: .amber) { DownloadManager.shared.pauseAll() }
             } else if feed.jobs.contains(where: { $0.status == .paused || $0.status == .failed }) {
-                word("Resume all") { DownloadManager.shared.resumeAll() }
+                WordOrIcon(symbol: "play.fill", title: "Resume all", words: width >= 760, tint: .green) { DownloadManager.shared.resumeAll() }
             }
         }
         .lineLimit(1).fixedSize(horizontal: false, vertical: true)
@@ -147,9 +157,25 @@ struct TopLine: View {
         .frame(height: 52)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
+}
 
-    private func word(_ t: String, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) { Text(t).font(Type.body).foregroundStyle(Ink.dim).contentShape(Rectangle()) }.buttonStyle(.plain)
+/// The last minute of speed as a glowing line.
+struct SpeedLine: View {
+    var values: [Double]
+    var body: some View {
+        Canvas { ctx, size in
+            guard let top = values.max(), top > 0, values.count > 1 else { return }
+            let pts = values.enumerated().map { CGPoint(x: 2 + (size.width - 4) * CGFloat($0.offset) / CGFloat(values.count - 1), y: size.height - 4 - (size.height - 8) * CGFloat($0.element / top)) }
+            var p = Path()
+            p.move(to: pts[0])
+            for (a, b) in zip(pts, pts.dropFirst()) {
+                let mid = (a.x + b.x) / 2
+                p.addCurve(to: b, control1: CGPoint(x: mid, y: a.y), control2: CGPoint(x: mid, y: b.y))
+            }
+            ctx.addFilter(.shadow(color: Tint.sky.glow.opacity(0.9), radius: 4))
+            ctx.stroke(p, with: .linearGradient(Gradient(colors: [Tint.sky.glow, Color(nsColor: NSColor(hex: Tint.sky.b))]), startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -165,38 +191,41 @@ struct CommandBar: View {
     private var isLink: Bool { !app.search.isEmpty && LinkText.hasLink(app.search) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Rule()
-            HStack(spacing: 10) {
-                TextField("", text: $app.search, prompt: Text(width >= 760 ? "Paste a link, or type to find a download" : "Paste a link, or find one").foregroundStyle(Ink.dim))
+        HStack(spacing: 9) {
+            HStack(spacing: 9) {
+                Image(systemName: "link").foregroundStyle(Ink.dim).accessibilityHidden(true)
+                TextField("", text: $app.search)
+                    .background(alignment: .leading) {      // a field's own prompt is too pale on glass
+                        if app.search.isEmpty { Text(width >= 760 ? "Paste a link, or type to find a download" : "Paste a link, or find one").foregroundStyle(Ink.dim).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true) }
+                    }
                     .textFieldStyle(.plain).font(Font.system(size: 14)).foregroundStyle(Ink.text)
                     .focused($typing)
                     .onSubmit(submit)
                     .onChange(of: app.search, changed)
                     .onExitCommand { if app.search.isEmpty { typing = false } else { app.search = "" } }
                     .accessibilityLabel("Paste a link, or type to find a download")
-                if isLink {
-                    Button("Add link", action: add).buttonStyle(.inkPrimary)
-                } else if !app.search.isEmpty {
+                if !isLink, !app.search.isEmpty {
                     Button("Clear") { app.search = "" }.buttonStyle(.inkText).padding(.trailing, 4)
-                } else if width >= 760 {
+                } else if !isLink, width >= 760 {
                     Text("⌘V").font(Type.small).foregroundStyle(Ink.dim)
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Ink.line))
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Ink.raise))
                         .help("Copy a link anywhere, then press ⌘V here")
                         .accessibilityHidden(true)
                 }
-                Button("Networks") { showNetworks.toggle() }.buttonStyle(.inkSoft)
-                    .popover(isPresented: $showNetworks, arrowEdge: .top) { NetworksPopover().environmentObject(feed) }
-                    .help("Which networks to download over")
-                ShowMenu()
-                MoreMenu()
-                Button("Settings") { SettingsOpener.show() }.buttonStyle(.inkSoft)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 57)
+            .padding(.horizontal, 14).frame(height: 38).background(Capsule().fill(Ink.softer))
+            Button { isLink ? add() : app.openAdd() } label: { Label("Add link", systemImage: "plus") }.buttonStyle(.glow(.blue, size: 38)).fixedSize()
+                .help("Download a link, several links or a torrent")
+            WordOrIcon(symbol: "wifi", title: "Networks", words: width >= 860) { showNetworks.toggle() }
+                .popover(isPresented: $showNetworks, arrowEdge: .top) { NetworksPopover().environmentObject(feed) }
+                .help("Which networks to download over")
+            WordOrIcon(symbol: "gearshape", title: "Settings", words: width >= 860) { SettingsOpener.show() }
+            MoreMenu()
         }
-        .background(Ink.bg)
+        .padding(.horizontal, 11)
+        .frame(height: 58)
+        .glassBar()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onReceive(NotificationCenter.default.publisher(for: .focusBar)) { _ in typing = true }
     }
@@ -233,9 +262,47 @@ struct CommandBar: View {
     }
 }
 
-extension Notification.Name { static let focusList = Notification.Name("MasterDLFocusList") }
+extension Notification.Name {
+    static let focusList = Notification.Name("MasterDLFocusList")
+    static let pickAll = Notification.Name("MasterDLPickAll")
+}
+
+/// Takes the place of the bottom bar while downloads are being chosen.
+struct SelectionBar: View {
+    @EnvironmentObject var feed: WindowFeed
+    @EnvironmentObject var app: AppModel
+    @State private var asking = false
+    @State private var width: CGFloat = 860
+
+    var body: some View {
+        let jobs = feed.jobs.filter { app.picked.ids.contains($0.id) }
+        let size = jobs.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
+        let files = jobs.filter(\.canOpen)
+        HStack(spacing: 9) {
+            Tick(on: !jobs.isEmpty).padding(.leading, 6).accessibilityHidden(true)
+            Text(jobs.isEmpty ? "Tick what you want" : "\(jobs.count) selected").font(Type.name).foregroundStyle(Ink.text).monospacedDigit().fixedSize()
+            if size > 0, width > 720 { Text(Format.bytes(size)).font(Type.body).foregroundStyle(Ink.dim).monospacedDigit().fixedSize() }
+            Button("Select all") { NotificationCenter.default.post(name: .pickAll, object: nil) }.buttonStyle(.glass()).fixedSize()
+            Spacer(minLength: 0)
+            Group {
+                WordOrIcon(symbol: "arrow.up.forward.app", title: "Open", words: width > 860, tint: .green) { files.forEach(app.openFile) }.disabled(files.isEmpty)
+                WordOrIcon(symbol: "folder", title: "Show in Finder", words: width > 860, tint: .blue) { JobMenu(jobs: jobs).reveal() }
+                Menu { JobMenu(jobs: jobs) } label: { Image(systemName: "ellipsis") }
+                    .menuStyle(.button).buttonStyle(.glassRound()).menuIndicator(.hidden).fixedSize().help("More for these downloads").accessibilityLabel("More")
+                Button { asking = true } label: { Label(jobs.isEmpty ? "Remove" : "Remove \(jobs.count)", systemImage: "trash") }.buttonStyle(.glow(.red, size: 38)).fixedSize()
+                    .popover(isPresented: $asking, arrowEdge: .top) { RemoveChoice(jobs: jobs) { asking = false } }
+            }
+            .disabled(jobs.isEmpty)
+        }
+        .padding(.horizontal, 11)
+        .frame(height: 58)
+        .glassBar()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
 
 struct ShowMenu: View {
+    var words = true
     @EnvironmentObject var feed: WindowFeed
     @EnvironmentObject var app: AppModel
 
@@ -250,8 +317,11 @@ struct ShowMenu: View {
             Section("Category") {
                 ForEach(categories, id: \.self) { item(.category($0)) }
             }
-        } label: { Text("Show: \(app.filter == .all ? "everything" : app.filter.title.lowercased())") }
-            .inkMenu(.soft)
+        } label: {
+            if words { Text("Show: \(app.filter == .all ? "everything" : app.filter.title.lowercased())") } else { Image(systemName: "line.3.horizontal.decrease") }
+        }
+            .menuStyle(.button).buttonStyle(GlowButton(tint: app.filter == .all ? nil : .blue, round: !words)).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel("Show: \(app.filter == .all ? "everything" : app.filter.title)")
             .help("Choose which downloads to list")
     }
 
@@ -283,8 +353,8 @@ struct MoreMenu: View {
             Button("Resume all") { DownloadManager.shared.resumeAll() }
             Divider()
             Button("Clear finished from the list") { app.clearFinished() }
-        } label: { Text("More") }
-            .inkMenu(.soft)
+        } label: { Image(systemName: "ellipsis") }
+            .menuStyle(.button).buttonStyle(.glassRound()).menuIndicator(.hidden).fixedSize().accessibilityLabel("More")
             .help("Create a torrent, limit the speed, clear finished downloads")
     }
 }
@@ -357,7 +427,6 @@ struct NetworksPopover: View {
         .foregroundStyle(Ink.text)
         .padding(18)
         .frame(width: 320)
-        .background(Ink.bg)
     }
 
     /// "9.6 MB/s, 1.6 GB today" while busy, else today's total or the address.

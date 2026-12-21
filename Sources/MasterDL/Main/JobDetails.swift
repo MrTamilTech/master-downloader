@@ -46,10 +46,10 @@ struct ExpandedJob: View {
 
     @ViewBuilder private var numbers: some View {
         let wide = width > 560
-        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 36)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
         layout {
-            if !(job.networks ?? [:]).isEmpty { JobNetworkTable(job: job, nets: nets, live: live).frame(maxWidth: .infinity) }
-            if hasSpeed { JobSpeedBars(job: job, live: live).frame(width: wide ? 220 : nil) }
+            if !(job.networks ?? [:]).isEmpty { JobNetworkTable(job: job, nets: nets, live: live).frame(maxWidth: .infinity).padding(14).card(14) }
+            if hasSpeed { JobSpeedBars(job: job, live: live).frame(width: wide ? 240 : nil).padding(14).card(14) }
             else if live { Text("Speed shows here in a moment.").font(Type.small).foregroundStyle(Ink.dim) }
         }
     }
@@ -57,30 +57,29 @@ struct ExpandedJob: View {
     // MARK: words
 
     private var actions: some View {
-        Flow {
+        Flow(gap: 8, line: 8) {
             if job.video?.isLive == true, job.status.isActive {
-                Button("Stop and save") { _ = DownloadManager.shared.stopRecording(job.id) }
+                Button("Stop and save") { _ = DownloadManager.shared.stopRecording(job.id) }.buttonStyle(.glow(.red))
             }
-            if job.canOpen { Button("Open") { AppModel.shared.openFile(job) } }
-            if job.canPause { Button(job.status == .seeding ? "Stop sharing" : "Pause") { DownloadManager.shared.pause(job.id) } }
-            if job.canResume { Button(job.status == .scheduled ? "Start now" : "Resume") { DownloadManager.shared.resume(job.id) } }
-            if job.status == .failed { Button("Try again") { DownloadManager.shared.retry(job.id) } }
-            if job.kind == .torrent, let v = Torrent.videoFiles(job).first { Button("Play now") { TorrentPlayer.play(job, file: v) } }
+            if job.canOpen { Button("Open") { AppModel.shared.openFile(job) }.buttonStyle(.glow(.green)) }
+            if job.canPause { Button(job.status == .seeding ? "Stop sharing" : "Pause") { DownloadManager.shared.pause(job.id) }.buttonStyle(.glass(.amber)) }
+            if job.canResume { Button(job.status == .scheduled ? "Start now" : "Resume") { DownloadManager.shared.resume(job.id) }.buttonStyle(.glow(.green)) }
+            if job.status == .failed { Button("Try again") { DownloadManager.shared.retry(job.id) }.buttonStyle(.glow(.green)) }
+            if job.kind == .torrent, let v = Torrent.videoFiles(job).first { Button("Play now") { TorrentPlayer.play(job, file: v) }.buttonStyle(.glass(.pink)) }
             if !finished {
                 Menu(job.speedLimit.map { "Limit: \(Format.limit($0))" } ?? "Limit speed") {
                     SpeedChoices(current: job.speedLimit ?? 0, steps: JobMenu.speeds) { DownloadManager.shared.setSpeedLimit(job.id, $0) }
                 }
-                .inkMenu()
+                .inkMenu(.soft)
             }
-            Button("Show in Finder") { AppModel.shared.reveal(job) }
-            Menu("More") { JobMenu(job: job) }.inkMenu()
-            Menu("Remove") {
-                Button("Remove from list") { DownloadManager.shared.remove(job.id) }
+            Button("Show in Finder") { AppModel.shared.reveal(job) }.buttonStyle(.glass(.blue))
+            Menu("More") { JobMenu(job: job) }.inkMenu(.soft)
+            Menu {
+                Button("Remove from list") { AppModel.shared.removeFromList([job]) }
                 Button("Remove and move file to Trash…") { AppModel.shared.trash([job]) }
-            }
-            .inkMenu(.danger)
+            } label: { Label("Remove", systemImage: "trash") }
+            .menuStyle(.button).buttonStyle(.glow(.red)).menuIndicator(.hidden).fixedSize()
         }
-        .buttonStyle(.inkText)
     }
 
     private var parts: some View {
@@ -99,7 +98,7 @@ struct ExpandedJob: View {
         return Button { part = on ? nil : s } label: {
             Text(n.map { "\(s.rawValue) (\($0))" } ?? s.rawValue).font(on ? Type.heading : Type.body).foregroundStyle(on ? Ink.text : Ink.dim).monospacedDigit()
                 .padding(.vertical, 4)
-                .overlay(alignment: .bottom) { if on { Rectangle().fill(Ink.text).frame(height: 1.5) } }
+                .overlay(alignment: .bottom) { if on { Capsule().fill(Tint.blue.fill).frame(height: 2.5) } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -183,7 +182,7 @@ struct JobNetworkTable: View {
                 let s = all[k]
                 GridRow {
                     HStack(spacing: 9) {
-                        RoundedRectangle(cornerRadius: 2).fill(nets.color(k)).frame(width: 18, height: 10)
+                        Circle().fill(nets.color(k)).frame(width: 10, height: 10).shadow(color: nets.color(k).opacity(0.8), radius: 4)
                         Text(nets.name(k)).lineLimit(1).truncationMode(.middle)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -209,7 +208,7 @@ struct JobFacts: View {
                 AsyncImage(url: u) { p in
                     if let i = p.image { i.resizable().aspectRatio(contentMode: .fill) } else { Ink.soft }
                 }
-                .frame(width: 160, height: 90).clipShape(RoundedRectangle(cornerRadius: 5)).accessibilityHidden(true)
+                .frame(width: 160, height: 90).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
             }
             Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 7) { fields }
             VStack(alignment: .leading, spacing: 5) {

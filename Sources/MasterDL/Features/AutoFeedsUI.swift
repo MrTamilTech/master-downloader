@@ -215,7 +215,7 @@ private struct FeedEditor: View {
             }
             .padding(.horizontal, 20).padding(.vertical, 12)
         }
-        .foregroundStyle(Ink.text).background(Ink.bg)
+        .foregroundStyle(Ink.text).background(Backdrop(clear: false))
         .frame(width: 540, height: 520)
     }
 
